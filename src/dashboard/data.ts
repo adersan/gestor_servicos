@@ -115,7 +115,9 @@ export interface ServiceAlerts {
 export function loadServiceAlerts(): ServiceAlerts {
   const state = window.getAppState();
   const pending = state.services.filter((item) => item.status === "A fazer" && !item.isSecondary);
-  const overdue = pending.filter(window.isOverdueService);
+  const overdue = state.services
+    .filter((item) => !item.isSecondary && window.isOverdueService(item))
+    .sort((a, b) => window.serviceAgeHours(b) - window.serviceAgeHours(a));
   return { pendingCount: pending.length, overdue: overdue.slice(0, 5) };
 }
 

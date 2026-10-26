@@ -12,7 +12,7 @@ const SERVICE_DISPLAY_KEY = "gestor-servicos-service-display-v1";
 
 function defaultFilters(): ServiceFiltersState {
   const week = window.currentOperationalWeek();
-  return { clientId: "", clientName: "", status: "", startDate: week.startDate, endDate: week.endDate, search: "" };
+  return { clientId: "", clientName: "", status: "", startDate: week.startDate, endDate: week.endDate, search: "", pendingOnly: false };
 }
 
 // Fase 7: reconstrucao de "Clientes > Lançamento" (vanilla renderServices(),
@@ -27,7 +27,7 @@ export function Services() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const { groups, matchingPrimaryCount, periodLabel } = useServicesData(filters);
+  const { groups, matchingPrimaryCount, periodLabel, pendingCount } = useServicesData(filters);
 
   const selectionActive = selectionMode && displayMode === "simple";
 
@@ -115,7 +115,7 @@ export function Services() {
           type="button"
           onClick={() => {
             const week = window.currentOperationalWeek();
-            updateFilters({ startDate: week.startDate, endDate: week.endDate });
+            updateFilters({ startDate: week.startDate, endDate: week.endDate, pendingOnly: false });
           }}
           className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink"
         >
@@ -149,6 +149,20 @@ export function Services() {
             Selecionar
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => updateFilters({ pendingOnly: !filters.pendingOnly })}
+          aria-pressed={filters.pendingOnly}
+          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+            filters.pendingOnly
+              ? "border-[var(--danger)] bg-[var(--danger)] text-white"
+              : pendingCount > 0
+              ? "border-[var(--danger)] text-danger"
+              : "border-border text-ink"
+          }`}
+        >
+          Pendências anteriores ({pendingCount})
+        </button>
       </div>
 
       {selectionActive && <ServiceBulkActionsBar selectedIds={selectedIds} onClear={() => setSelectedIds(new Set())} />}

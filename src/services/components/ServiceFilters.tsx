@@ -10,6 +10,7 @@ export function ServiceFilters({
   filters: ServiceFiltersState;
   onChange: (next: Partial<ServiceFiltersState>) => void;
 }) {
+  const { pendingOnly } = filters;
   const [clientText, setClientText] = useState(filters.clientName);
 
   return (
@@ -32,31 +33,37 @@ export function ServiceFilters({
         }}
         className="min-w-[180px] flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-ink"
       />
-      <select
-        value={filters.status}
-        onChange={(event) => onChange({ status: event.target.value })}
-        className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-ink"
-      >
-        <option value="">Todas as situações</option>
-        <option value="A fazer">A fazer</option>
-        <option value="Pronto">Feito</option>
-        <option value="Entregue">Entregue</option>
-        <option value="Cancelado">Cancelado</option>
-      </select>
-      <input
-        type="date"
-        aria-label="Data inicial"
-        value={filters.startDate}
-        onChange={(event) => onChange({ startDate: event.target.value })}
-        className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-ink"
-      />
-      <input
-        type="date"
-        aria-label="Data final"
-        value={filters.endDate}
-        onChange={(event) => onChange({ endDate: event.target.value })}
-        className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-ink"
-      />
+      {!pendingOnly && (
+        <select
+          value={filters.status}
+          onChange={(event) => onChange({ status: event.target.value })}
+          className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-ink"
+        >
+          <option value="">Todas as situações</option>
+          <option value="A fazer">A fazer</option>
+          <option value="Pronto">Feito</option>
+          <option value="Entregue">Entregue</option>
+          <option value="Cancelado">Cancelado</option>
+        </select>
+      )}
+      {!pendingOnly && (
+        <input
+          type="date"
+          aria-label="Data inicial"
+          value={filters.startDate}
+          onChange={(event) => onChange({ startDate: event.target.value })}
+          className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-ink"
+        />
+      )}
+      {!pendingOnly && (
+        <input
+          type="date"
+          aria-label="Data final"
+          value={filters.endDate}
+          onChange={(event) => onChange({ endDate: event.target.value })}
+          className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm text-ink"
+        />
+      )}
       <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-border bg-background px-3 py-1.5">
         <Search className="h-4 w-4 text-muted" />
         <input

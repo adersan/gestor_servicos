@@ -330,6 +330,8 @@ declare global {
     previousBalanceFor: (clientId: string, startFilter: string) => number;
     billingFrequencyLabel: (frequency: string) => string;
     isOverdueService: (item: ServiceEntry) => boolean;
+    isServicePendingBacklog: (item: ServiceEntry, cutoffDate: string) => boolean;
+    serviceAgeHours: (item: ServiceEntry) => number;
     formatServiceAge: (item: ServiceEntry) => string;
     dashboardNotifications: () => DashboardNotifications;
 
@@ -407,6 +409,7 @@ declare global {
     mountReactHelp?: (root: HTMLElement) => void;
     mountReactExtras?: (root: HTMLElement) => void;
     mountReactAcompanhamento?: (root: HTMLElement) => void;
+    mountReactFornecedor?: (root: HTMLElement) => void;
     extrasSyncToolOptionsVisibility?: () => void;
 
     supplierModule: {

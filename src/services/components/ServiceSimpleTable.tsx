@@ -57,7 +57,9 @@ export function ServiceSimpleTable({
               <tr
                 key={primary.id}
                 onClick={() => window.openServiceQuickView(primary.id)}
-                className={`cursor-pointer odd:bg-surface even:bg-surface-2/40 hover:bg-surface-3 ${overdue ? "text-danger" : ""}`}
+                className={`cursor-pointer border-l-4 hover:bg-surface-3 ${
+                  overdue ? "border-l-[var(--danger)] bg-[var(--danger-10)]" : "border-l-transparent odd:bg-surface even:bg-surface-2/40"
+                }`}
               >
                 <td className="whitespace-nowrap px-4 py-3">{shortDateFormat.format(new Date(`${primary.date}T00:00:00Z`))}</td>
                 <td className="whitespace-nowrap px-4 py-3 font-semibold text-ink">{primary.reference || "Sem referência"}</td>
