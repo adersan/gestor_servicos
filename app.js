@@ -871,7 +871,8 @@ function normalizeBillingRollovers() {
 }
 
 function billingOpenAmount(billing) {
-  return billing?.rolledIntoBillingId ? 0 : rawBillingOpenAmount(billing);
+  if (billing?.rolledIntoBillingId || billing?.status === "Cancelada") return 0;
+  return rawBillingOpenAmount(billing);
 }
 
 function billingPaymentMethodsFor(billing) {
@@ -5515,7 +5516,7 @@ document.addEventListener("click", async (event) => {
   const deleteBillingButton = event.target.closest("[data-delete-billing]");
   if (deleteBillingButton) {
     const billing = state.billings.find((item) => item.id === deleteBillingButton.dataset.deleteBilling);
-    const hasLaterBilling = billing && state.billings.some((item) =>
+    const hasLaterBilling = billing && billing.status !== "Cancelada" && state.billings.some((item) =>
       item.clientId === billing.clientId
       && item.id !== billing.id
       && item.createdAt > billing.createdAt
@@ -11180,7 +11181,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=277").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=278").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
