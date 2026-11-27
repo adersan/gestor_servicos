@@ -2239,6 +2239,9 @@ function renderPaymentDetailBody(payment) {
 }
 
 function openPaymentDetail(payment) {
+  // A lista React de Pagamentos abre este dialog direto (sem passar pela selecao de linha do
+  // vanilla), entao os botoes Editar/Excluir - que leem selectedPaymentId - ficavam sem efeito.
+  selectedPaymentId = payment.id;
   document.getElementById("paymentDetailBody").innerHTML = renderPaymentDetailBody(payment);
   const editable = !payment.billingId;
   document.getElementById("paymentDetailEditButton").classList.toggle("hidden", !editable);
@@ -11181,7 +11184,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=278").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=279").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

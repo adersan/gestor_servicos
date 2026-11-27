@@ -1,4 +1,4 @@
-const CACHE = "gestor-servicos-v322";
+const CACHE = "gestor-servicos-v323";
 const ASSETS = [
   "./",
   "index.html",
@@ -13,7 +13,7 @@ const ASSETS = [
   "config.js?v=31",
   "auth.js?v=30",
   "data.js?v=59",
-  "app.js?v=249",
+  "app.js?v=250",
   "supplier.js?v=72",
   "react/dashboard.js?v=9",
   "react/dashboard.css?v=9",
