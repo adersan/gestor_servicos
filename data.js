@@ -10,6 +10,8 @@
   // upsertState só apaga do banco um ID que já esteja aqui — assim, um registro criado por
   // OUTRO aparelho e ainda não visto por este (por causa do intervalo de atualização automática)
   // nunca é confundido com "foi excluído localmente" e apagado por engano.
+  // null = ainda nao leu o banco nesta sessao (nao grava a semana as cegas).
+  let lastRemotePeriodSettingsKey = null;
   const knownRemoteIds = {
     services: new Set(),
     payments: new Set(),
@@ -379,13 +381,17 @@
         createdAt: item.created_at,
         updatedAt: item.updated_at
       })),
-      periodSettings: appSettingsResult.data[0] ? {
+      periodSettings: appSettingsResult.data?.[0] ? {
         periodMode: appSettingsResult.data[0].period_mode === "month" ? "month" : "week",
         weekStartDay: Number(appSettingsResult.data[0].week_start_day ?? 0),
         weekEndDay: Number(appSettingsResult.data[0].week_end_day ?? 5)
       } : null
     };
 
+    const remotePeriod = payload.periodSettings;
+    lastRemotePeriodSettingsKey = remotePeriod
+      ? JSON.stringify([remotePeriod.periodMode, remotePeriod.weekStartDay, remotePeriod.weekEndDay])
+      : "";
     rememberKnownIds(payload);
     return payload;
   }
@@ -887,7 +893,15 @@
     });
 
     await attempt("app_settings", async () => {
-      if (state.periodSettings) {
+      // So grava se a configuracao mudou NESTE aparelho desde a ultima leitura do banco.
+      // Antes gravava a cada salvamento de qualquer coisa, e um aparelho com a semana
+      // antiga em memoria desfazia a mudanca feita em outro aparelho.
+      const periodKey = state.periodSettings ? JSON.stringify([
+        state.periodSettings.periodMode === "month" ? "month" : "week",
+        Number(state.periodSettings.weekStartDay ?? 0),
+        Number(state.periodSettings.weekEndDay ?? 5)
+      ]) : "";
+      if (state.periodSettings && lastRemotePeriodSettingsKey !== null && periodKey !== lastRemotePeriodSettingsKey) {
         const result = await client.from("app_settings").upsert({
           id: "default",
           period_mode: state.periodSettings.periodMode === "month" ? "month" : "week",
@@ -898,6 +912,7 @@
         if (result.error && !/app_settings|schema cache|does not exist|Could not find/i.test(result.error.message || "")) {
           throw result.error;
         }
+        if (!result.error) lastRemotePeriodSettingsKey = periodKey;
       }
     });
 
