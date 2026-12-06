@@ -58,13 +58,32 @@ export function Reports() {
     setResults(null);
   };
 
+  const [periodMode, setPeriodMode] = useState<"week" | "month">("week");
+
   const handleWeek = () => {
     const week = window.currentOperationalWeek();
+    setPeriodMode("week");
     updateFilters({ startDate: week.startDate, endDate: week.endDate });
   };
   const handleMonth = () => {
     const month = window.monthPeriod();
+    setPeriodMode("month");
     updateFilters({ startDate: month.startDate, endDate: month.endDate });
+  };
+  // Setas anterior/proximo: anda uma semana operacional ou um mes inteiro a partir
+  // do inicio atual, conforme o ultimo atalho usado (Semana atual/Mes atual).
+  const handleShift = (direction: 1 | -1) => {
+    const reference = new Date(`${filters.startDate || window.currentOperationalWeek().startDate}T12:00:00`);
+    if (periodMode === "month") {
+      reference.setDate(1);
+      reference.setMonth(reference.getMonth() + direction);
+      const month = window.monthPeriod(reference);
+      updateFilters({ startDate: month.startDate, endDate: month.endDate });
+      return;
+    }
+    reference.setDate(reference.getDate() + direction * 7);
+    const week = window.currentOperationalWeek(reference);
+    updateFilters({ startDate: week.startDate, endDate: week.endDate });
   };
 
   const filtersPayload = (): ReportFiltersPayload => ({
@@ -107,7 +126,7 @@ export function Reports() {
         <ReportTypeSelect value={typeId} onChange={handleTypeChange} />
       </div>
 
-      <ReportFilters key={def.id} def={def} filters={filters} onChange={updateFilters} onWeek={handleWeek} onMonth={handleMonth} />
+      <ReportFilters key={def.id} def={def} filters={filters} onChange={updateFilters} periodMode={periodMode} onWeek={handleWeek} onMonth={handleMonth} onShift={handleShift} />
 
       <ReportColumnPicker def={def} selected={columns} onChange={handleColumnsChange} />
 

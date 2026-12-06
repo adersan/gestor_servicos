@@ -179,23 +179,27 @@ export function loadBillingAlerts(): BillingAlertData {
 
 export interface AccountRow {
   client: Client;
+  previousAmount: number;
   serviceAmount: number;
   paymentAmount: number;
   balance: number;
 }
 
+// Espelha a lista "Contas por cliente" de renderDashboard() (app.js): mesma conta do
+// Resumo por cliente (saldo anterior + consumo - pago no periodo).
 export function loadAccountList(period: Period, metrics: ServiceMetrics): AccountRow[] {
   const state = window.getAppState();
-  const paymentsApplied = window.paymentsAppliedFor(period);
+  const paymentsReceived = window.paymentsReceivedFor(period);
   return state.clients
     .map((client): AccountRow => {
+      const previousAmount = window.previousBalanceFor(client.id, period.startDate);
       const serviceAmount = metrics.services.filter((item) => item.clientId === client.id)
         .reduce((sum, item) => sum + Number(item.amount), 0);
-      const paymentAmount = paymentsApplied.filter((item) => item.clientId === client.id)
+      const paymentAmount = paymentsReceived.filter((item) => item.clientId === client.id)
         .reduce((sum, item) => sum + Number(item.amount), 0);
-      return { client, serviceAmount, paymentAmount, balance: serviceAmount - paymentAmount };
+      return { client, previousAmount, serviceAmount, paymentAmount, balance: previousAmount + serviceAmount - paymentAmount };
     })
-    .filter((item) => item.serviceAmount || item.paymentAmount)
+    .filter((item) => item.previousAmount || item.serviceAmount || item.paymentAmount)
     .sort((a, b) => b.balance - a.balance);
 }
 

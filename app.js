@@ -1659,15 +1659,19 @@ function renderDashboardV2() {
     <div class="panel-title"><div><span class="eyebrow">Alertas financeiros</span><h2>Cobranças em aberto</h2></div><button class="table-action" data-payment-dashboard-filter="open">Ver pagamentos</button></div>
     <div class="alert-summary finance-alert-summary"><article><span>Em aberto</span><strong>${money.format(openBillings.reduce((sum, item) => sum + item.openAmount, 0))}</strong><small>${openBillings.length} cobrança(s)</small></article><article class="${overdueBillings.length ? "alert-danger" : ""}"><span>Em atraso</span><strong>${money.format(overdueBillings.reduce((sum, item) => sum + item.openAmount, 0))}</strong><small>${overdueBillings.length} cobrança(s)</small></article></div>`;
 
+  // Mesma conta do Resumo por cliente (saldo anterior + consumo - pago no periodo): antes era
+  // so consumo - pagamentos "aplicados", que mostrava credito falso quando o cliente pagava
+  // dentro do periodo uma cobranca anterior/que atravessa o inicio do periodo.
   const periodAccounts = state.clients.map((client) => {
+    const previousAmount = previousBalanceFor(client.id, period.startDate);
     const serviceAmount = periodServices.services.filter((item) => item.clientId === client.id)
       .reduce((sum, item) => sum + Number(item.amount), 0);
-    const paymentAmount = paymentsAppliedFor(period).filter((item) => item.clientId === client.id)
+    const paymentAmount = paymentsReceivedFor(period).filter((item) => item.clientId === client.id)
       .reduce((sum, item) => sum + Number(item.amount), 0);
-    return { client, serviceAmount, paymentAmount, balance: serviceAmount - paymentAmount };
-  }).filter((item) => item.serviceAmount || item.paymentAmount).sort((a, b) => b.balance - a.balance);
+    return { client, previousAmount, serviceAmount, paymentAmount, balance: previousAmount + serviceAmount - paymentAmount };
+  }).filter((item) => item.previousAmount || item.serviceAmount || item.paymentAmount).sort((a, b) => b.balance - a.balance);
   document.getElementById("accountList").innerHTML = periodAccounts.length ? periodAccounts.map((item) => `
-    <div class="account-row"><div><strong>${escapeHtml(item.client.name)}</strong><span class="meta">${escapeHtml(item.client.priceGroup)}</span></div><span class="meta">${money.format(item.serviceAmount)} / abatido ${money.format(item.paymentAmount)}</span><strong class="amount ${item.balance < 0 ? "negative" : ""}">${money.format(item.balance)}</strong></div>`).join("") : emptyMarkup();
+    <div class="account-row"><div><strong>${escapeHtml(item.client.name)}</strong><span class="meta">${escapeHtml(item.client.priceGroup)}</span></div><span class="meta">Anterior ${money.format(item.previousAmount)} · consumo ${money.format(item.serviceAmount)} / pago ${money.format(item.paymentAmount)}</span><strong class="amount ${item.balance < 0 ? "negative" : ""}">${money.format(item.balance)}</strong></div>`).join("") : emptyMarkup();
 
   renderDashboardAttention();
   renderDashboardFinanceSummary();
@@ -2378,9 +2382,13 @@ function renderBillings() {
 // Saldo anterior ao periodo: cobrancas fechadas antes do periodo que ainda tem saldo,
 // somando de volta o que foi pago DENTRO do periodo (esse valor volta a aparecer em
 // "pagamentos do periodo", sem duplicar - a baixa so aparece uma vez no total final).
+// Cobranca que ATRAVESSA o inicio do periodo (ex.: cobranca seg-dom com semana configurada
+// dom-sab/sab-sex) tambem entra, descontando os servicos dela com data dentro do periodo -
+// esses ja aparecem no "Consumo" do periodo. Sem isso, a cobranca sumia do saldo anterior
+// mas o pagamento dela continuava contado em "Pago", gerando credito falso.
 function previousBalanceFor(clientId, startFilter) {
   return state.billings
-    .filter((billing) => billing.clientId === clientId && billing.endDate < startFilter)
+    .filter((billing) => billing.clientId === clientId && (billing.startDate || billing.endDate) < startFilter)
     .filter((billing) => {
       const status = billingCurrentStatus(billing);
       return status !== "Cancelada" && status !== "Consolidada";
@@ -2389,7 +2397,10 @@ function previousBalanceFor(clientId, startFilter) {
       const paidInPeriod = state.payments
         .filter((payment) => payment.billingId === billing.id && payment.date >= startFilter)
         .reduce((total, payment) => total + Number(payment.amount), 0);
-      return sum + billingOpenAmount(billing) + paidInPeriod;
+      const servicesInPeriod = state.services
+        .filter((item) => item.billingId === billing.id && item.status !== "Cancelado" && item.date >= startFilter)
+        .reduce((total, item) => total + Number(item.amount), 0);
+      return sum + billingOpenAmount(billing) + paidInPeriod - servicesInPeriod;
     }, 0);
 }
 
@@ -9362,6 +9373,7 @@ const REPORT_DEFINITIONS = [
     id: "periodSummary",
     group: "Resumo",
     label: "Resumo do período",
+    description: "Visão geral do período escolhido em uma única tabela: quantidade e valor dos serviços A fazer, Feitos e Entregues, serviços de fornecedores, total lançado, pagamentos recebidos (pela data do pagamento), saldo do período e cobranças geradas (pela data de fim da cobrança). Cancelados não entram.",
     searchable: false,
     columns: [
       { key: "metric", label: "Métrica", value: (row) => row.label },
@@ -9388,6 +9400,7 @@ const REPORT_DEFINITIONS = [
     id: "clientSummary",
     group: "Resumo",
     label: "Resumo por cliente",
+    description: "Uma linha por cliente com: Saldo anterior (o que ele já devia de cobranças anteriores ao início do período, mesmo que tenha pago depois), Consumo (serviços lançados no período), Pago (pagamentos com data no período) e Saldo em aberto = anterior + consumo − pago. Valor negativo significa crédito a favor do cliente.",
     needsClient: true,
     columns: [
       { key: "client", label: "Cliente", value: (row) => row.client.name },
@@ -9419,6 +9432,7 @@ const REPORT_DEFINITIONS = [
     id: "clientEntries",
     group: "Clientes",
     label: "Lançamentos de clientes",
+    description: "Lista cada serviço lançado para clientes com data dentro do período, incluindo complementares e cancelados (use o filtro de status para separar). Mostra cliente, serviço, placa/referência, solicitante, status, valor, número da cobrança em que entrou e se tem fornecedor vinculado. A busca procura em cliente, serviço, referência e solicitante.",
     needsClient: true,
     statusOptions: [
       { value: "A fazer", label: "A fazer" },
@@ -9458,8 +9472,9 @@ const REPORT_DEFINITIONS = [
   },
   {
     id: "payments",
-    group: "Financeiro",
+    group: "Pagamentos",
     label: "Pagamentos",
+    description: "Lista cada pagamento recebido com data dentro do período, mostrando valor, forma, observação e a situação: crédito disponível, adiantamento ainda sem cobrança, vinculado a uma cobrança em aberto ou quitação. O total soma tudo o que entrou no caixa no período.",
     needsClient: true,
     statusOptions: [
       { value: "credit", label: "Crédito disponível" },
@@ -9489,6 +9504,7 @@ const REPORT_DEFINITIONS = [
     id: "billings",
     group: "Financeiro",
     label: "Cobranças",
+    description: "Lista as cobranças cuja data de fim cai dentro do período, com número, período coberto, valor, saldo anterior incluído, quanto já foi pago, saldo em aberto, status atual e se está atrasada (passou do fim do período e ainda tem saldo). Use \"Só atrasadas\" para ver apenas as vencidas.",
     needsClient: true,
     statusOptions: [
       { value: "Aberta", label: "Aberta" },
@@ -9523,6 +9539,7 @@ const REPORT_DEFINITIONS = [
     id: "supplierEntries",
     group: "Fornecedores",
     label: "Lançamentos de fornecedores",
+    description: "Lista cada serviço lançado para fornecedores com data dentro do período, com fornecedor, cliente (quando veio de um lançamento de cliente), serviço, referência, status, origem (Cliente, Direto ou lançado pelo próprio Fornecedor no portal), custo e se já entrou numa conta a pagar.",
     needsSupplier: true,
     needsClient: true,
     statusOptions: [
@@ -9561,6 +9578,7 @@ const REPORT_DEFINITIONS = [
     id: "supplierPayables",
     group: "Fornecedores",
     label: "Contas a pagar",
+    description: "Lista as contas a pagar de fornecedores cuja data de fim cai dentro do período, com valor, quanto já foi pago, saldo em aberto e status (Aberta, Parcial, Quitada ou Cancelada).",
     needsSupplier: true,
     searchable: false,
     statusOptions: [
@@ -9589,6 +9607,7 @@ const REPORT_DEFINITIONS = [
     id: "serviceRanking",
     group: "Resumo",
     label: "Ranking de serviços mais vendidos",
+    description: "Agrupa todos os serviços de clientes lançados no período (sem cancelados) pelo nome do serviço e ordena do mais vendido para o menos vendido, com quantidade, participação percentual no volume e valor total.",
     columns: [
       { key: "position", label: "#", value: (row) => String(row.position) },
       { key: "service", label: "Serviço", value: (row) => row.service, pdfWidth: 1.8 },
@@ -9618,6 +9637,7 @@ const REPORT_DEFINITIONS = [
     id: "clientServiceBreakdown",
     group: "Clientes",
     label: "Detalhamento por serviço (cliente)",
+    description: "Agrupa os serviços lançados no período (sem cancelados) pelo nome do serviço, mostrando quantidade, valor total e valor médio de cada um. Escolha um cliente para ver o que ele mais consome; sem cliente, soma todos. Ordenado pelo maior valor.",
     needsClient: true,
     columns: [
       { key: "service", label: "Serviço", value: (row) => row.service, pdfWidth: 2 },
@@ -9646,6 +9666,7 @@ const REPORT_DEFINITIONS = [
     id: "supplierServiceBreakdown",
     group: "Fornecedores",
     label: "Detalhamento por serviço (fornecedor)",
+    description: "Agrupa os serviços de fornecedores lançados no período (sem cancelados) pelo nome do serviço, com quantidade, custo total e custo médio. Pode filtrar por fornecedor e/ou cliente. Ordenado pelo maior custo.",
     needsSupplier: true,
     needsClient: true,
     columns: [
@@ -9676,6 +9697,7 @@ const REPORT_DEFINITIONS = [
     id: "serviceMargin",
     group: "Financeiro",
     label: "Margem por serviço (cliente x fornecedor)",
+    description: "Para cada serviço de cliente lançado no período (sem cancelados), compara o valor cobrado do cliente com o custo dos lançamentos de fornecedor vinculados a ele. Margem = cobrado − pago ao fornecedor. Serviços sem fornecedor vinculado aparecem com custo zero.",
     needsClient: true,
     columns: [
       { key: "service", label: "Serviço", value: (row) => row.service, pdfWidth: 1.8 },
@@ -9706,8 +9728,256 @@ const REPORT_DEFINITIONS = [
         .map((row) => ({ ...row, margin: row.revenue - row.cost }))
         .sort((a, b) => b.margin - a.margin);
     }
+  },
+  {
+    id: "clientStatement",
+    group: "Clientes",
+    label: "Extrato do cliente",
+    description: "Escolha um cliente para ver tudo dele em ordem de data: começa pelo saldo anterior ao período (cobranças antigas ainda devidas), depois cada serviço lançado (débito) e cada pagamento recebido (crédito), com o saldo acumulado linha a linha. O saldo da última linha é o mesmo do Resumo por cliente. Cancelados não entram. Sem cliente escolhido, o relatório fica vazio.",
+    needsClient: true,
+    columns: [
+      { key: "date", label: "Data", value: (row) => row.date ? formatDate(row.date) : "—", pdfWidth: 0.8 },
+      { key: "kind", label: "Tipo", value: (row) => row.kind, pdfWidth: 0.9 },
+      { key: "description", label: "Descrição", value: (row) => row.description, pdfWidth: 1.8 },
+      { key: "reference", label: "Placa/Referência", value: (row) => row.reference || "—" },
+      { key: "debit", label: "Débito", align: "right", summable: true, raw: (row) => row.debit, value: (row) => row.debit ? money.format(row.debit) : "—" },
+      { key: "credit", label: "Crédito", align: "right", summable: true, raw: (row) => row.credit, value: (row) => row.credit ? money.format(row.credit) : "—" },
+      { key: "balance", label: "Saldo", align: "right", value: (row) => money.format(row.balance) }
+    ],
+    getRows(filters) {
+      if (!filters.clientId) return [];
+      const start = filters.period.startDate;
+      const previous = previousBalanceFor(filters.clientId, start);
+      const movements = [
+        ...state.services
+          .filter((item) => item.clientId === filters.clientId && item.status !== "Cancelado" && inPeriod(item.date, filters.period))
+          .map((item) => ({ date: item.date, createdAt: item.createdAt, order: 0, kind: item.isSecondary ? "Complementar" : "Serviço", description: item.description || "Serviço", reference: item.reference, debit: Number(item.amount), credit: 0 })),
+        ...state.payments
+          .filter((item) => item.clientId === filters.clientId && inPeriod(item.date, filters.period))
+          .map((item) => ({ date: item.date, createdAt: item.createdAt, order: 1, kind: "Pagamento", description: [item.method, item.note].filter(Boolean).join(" · ") || "Pagamento", reference: "", debit: 0, credit: Number(item.amount) }))
+      ]
+        .filter((row) => matchesSearch(filters.search, row.description, row.reference))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+      let balance = previous;
+      const rows = [{ date: "", kind: "Saldo anterior", description: `Saldo antes de ${formatDate(start)}`, reference: "", debit: 0, credit: 0, balance }];
+      movements.forEach((row) => {
+        balance += row.debit - row.credit;
+        rows.push({ ...row, balance });
+      });
+      return rows;
+    }
+  },
+  {
+    id: "clientRanking",
+    group: "Clientes",
+    label: "Ranking de clientes",
+    description: "Ordena os clientes pelo valor consumido no período (serviços lançados, sem cancelados): quantidade de serviços principais, valor total (incluindo complementares), ticket médio por serviço principal e participação percentual no faturamento do período.",
+    columns: [
+      { key: "position", label: "#", value: (row) => String(row.position) },
+      { key: "client", label: "Cliente", value: (row) => row.client.name, pdfWidth: 1.8 },
+      { key: "count", label: "Serviços", align: "right", summable: true, raw: (row) => row.count, value: (row) => String(row.count) },
+      { key: "total", label: "Valor total", align: "right", summable: true, raw: (row) => row.total, value: (row) => money.format(row.total) },
+      { key: "average", label: "Ticket médio", align: "right", value: (row) => money.format(row.count ? row.total / row.count : 0) },
+      { key: "share", label: "% do total", align: "right", value: (row) => `${row.share.toFixed(1)}%` }
+    ],
+    getRows(filters) {
+      const rows = state.clients
+        .filter((client) => matchesSearch(filters.search, client.name))
+        .map((client) => {
+          const services = state.services.filter((item) => item.clientId === client.id && item.status !== "Cancelado" && inPeriod(item.date, filters.period));
+          return {
+            client,
+            count: services.filter((item) => !item.isSecondary).length,
+            total: services.reduce((sum, item) => sum + Number(item.amount), 0)
+          };
+        })
+        .filter((row) => row.count || row.total)
+        .sort((a, b) => b.total - a.total || b.count - a.count);
+      const grandTotal = rows.reduce((sum, row) => sum + row.total, 0) || 1;
+      return rows.map((row, index) => ({ ...row, position: index + 1, share: (row.total / grandTotal) * 100 }));
+    }
+  },
+  {
+    id: "clientDebtors",
+    group: "Clientes",
+    label: "Clientes devedores",
+    description: "Fotografia de HOJE (o período escolhido não muda o resultado): só os clientes com saldo a pagar, usando o mesmo cálculo do card de Cadastro (cobranças em aberto + consumo da semana ainda não cobrado − créditos). Mostra a cobrança em aberto mais antiga, há quantos dias ela venceu e a data do último pagamento. Ordenado do maior devedor para o menor.",
+    columns: [
+      { key: "client", label: "Cliente", value: (row) => row.client.name, pdfWidth: 1.6 },
+      { key: "balance", label: "Saldo devido", align: "right", summable: true, raw: (row) => row.balance, value: (row) => money.format(row.balance) },
+      { key: "openBillings", label: "Cobranças em aberto", align: "right", value: (row) => String(row.openBillings.length) },
+      { key: "oldest", label: "Mais antiga", value: (row) => row.oldest ? `${billingNumberLabel(row.oldest)} · ${periodLabel({ startDate: row.oldest.startDate, endDate: row.oldest.endDate })}` : "—", pdfWidth: 1.6 },
+      { key: "daysLate", label: "Dias de atraso", align: "right", value: (row) => row.daysLate > 0 ? String(row.daysLate) : "—" },
+      { key: "lastPayment", label: "Último pagamento", value: (row) => row.lastPayment ? formatDate(row.lastPayment) : "Nunca" }
+    ],
+    getRows(filters) {
+      return state.clients
+        .filter((client) => matchesSearch(filters.search, client.name))
+        .map((client) => {
+          const openBillings = state.billings
+            .filter((billing) => billing.clientId === client.id)
+            .filter((billing) => {
+              const status = billingCurrentStatus(billing);
+              return status !== "Cancelada" && status !== "Consolidada" && billingOpenAmount(billing) > 0.005;
+            })
+            .sort((a, b) => a.endDate.localeCompare(b.endDate));
+          const oldest = openBillings[0] || null;
+          const lastPayment = state.payments
+            .filter((item) => item.clientId === client.id)
+            .map((item) => item.date)
+            .sort()
+            .pop() || "";
+          return { client, balance: clientCurrentBalance(client.id), openBillings, oldest, daysLate: oldest ? daysPastBillingPeriod(oldest) : 0, lastPayment };
+        })
+        .filter((row) => row.balance > 0.005)
+        .sort((a, b) => b.balance - a.balance);
+    }
+  },
+  {
+    id: "clientInactive",
+    group: "Clientes",
+    label: "Clientes inativos",
+    description: "Clientes cadastrados que não tiveram nenhum serviço lançado (sem contar cancelados) dentro do período escolhido, com a data do último serviço de todo o histórico e há quantos dias foi. Clientes que nunca lançaram nada aparecem como \"Nunca\". Ordenado pelo mais tempo parado.",
+    columns: [
+      { key: "client", label: "Cliente", value: (row) => row.client.name, pdfWidth: 1.8 },
+      { key: "phone", label: "Telefone", value: (row) => row.client.phone || row.client.whatsapp || "—" },
+      { key: "lastService", label: "Último serviço", value: (row) => row.lastService ? formatDate(row.lastService) : "Nunca" },
+      { key: "days", label: "Dias sem lançar", align: "right", value: (row) => row.lastService ? String(row.days) : "—" }
+    ],
+    getRows(filters) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return state.clients
+        .filter((client) => matchesSearch(filters.search, client.name))
+        .map((client) => {
+          const services = state.services.filter((item) => item.clientId === client.id && item.status !== "Cancelado");
+          const activeInPeriod = services.some((item) => inPeriod(item.date, filters.period));
+          const lastService = services.map((item) => item.date).sort().pop() || "";
+          const days = lastService ? Math.floor((today.getTime() - new Date(`${lastService}T00:00:00`).getTime()) / 86400000) : Infinity;
+          return { client, activeInPeriod, lastService, days };
+        })
+        .filter((row) => !row.activeInPeriod)
+        .sort((a, b) => b.days - a.days || a.client.name.localeCompare(b.client.name));
+    }
+  },
+  {
+    id: "paymentsByMethod",
+    group: "Pagamentos",
+    label: "Recebido por forma de pagamento",
+    description: "Soma os pagamentos com data dentro do período agrupados pela forma de pagamento (PIX, Dinheiro, Cartão, Mercado Pago etc.), com a quantidade, o total e a participação percentual de cada forma. Pagamentos sem forma informada aparecem como \"Não informada\". Créditos gerados automaticamente pelo sistema (sobra de pagamento) não entram, para não contar o mesmo dinheiro duas vezes.",
+    needsClient: true,
+    columns: [
+      { key: "method", label: "Forma", value: (row) => row.method, pdfWidth: 1.6 },
+      { key: "count", label: "Quantidade", align: "right", summable: true, raw: (row) => row.count, value: (row) => String(row.count) },
+      { key: "total", label: "Total recebido", align: "right", summable: true, raw: (row) => row.total, value: (row) => money.format(row.total) },
+      { key: "share", label: "% do total", align: "right", value: (row) => `${row.share.toFixed(1)}%` }
+    ],
+    getRows(filters) {
+      const grouped = new Map();
+      state.payments
+        .filter((item) => inPeriod(item.date, filters.period) && !paymentIsCredit(item))
+        .filter((item) => !filters.clientId || item.clientId === filters.clientId)
+        .forEach((item) => {
+          const key = String(item.method || "").trim() || "Não informada";
+          const entry = grouped.get(key) || { method: key, count: 0, total: 0 };
+          entry.count += 1;
+          entry.total += Number(item.amount);
+          grouped.set(key, entry);
+        });
+      const rows = [...grouped.values()].filter((row) => matchesSearch(filters.search, row.method)).sort((a, b) => b.total - a.total);
+      const grandTotal = rows.reduce((sum, row) => sum + row.total, 0) || 1;
+      return rows.map((row) => ({ ...row, share: (row.total / grandTotal) * 100 }));
+    }
+  },
+  {
+    id: "paymentsByDay",
+    group: "Pagamentos",
+    label: "Recebido por dia",
+    description: "Fluxo de caixa do período: uma linha para cada dia (inclusive os dias sem nenhum recebimento, com zero), com a quantidade de pagamentos e o total recebido no dia, mais o acumulado desde o início do período. Créditos gerados automaticamente pelo sistema não entram.",
+    needsClient: true,
+    searchable: false,
+    columns: [
+      { key: "date", label: "Data", value: (row) => formatDate(row.date) },
+      { key: "weekday", label: "Dia da semana", value: (row) => row.weekday },
+      { key: "count", label: "Pagamentos", align: "right", summable: true, raw: (row) => row.count, value: (row) => String(row.count) },
+      { key: "total", label: "Recebido", align: "right", summable: true, raw: (row) => row.total, value: (row) => money.format(row.total) },
+      { key: "accumulated", label: "Acumulado", align: "right", value: (row) => money.format(row.accumulated) }
+    ],
+    getRows(filters) {
+      const { startDate, endDate } = filters.period;
+      if (!startDate || !endDate || startDate > endDate) return [];
+      const payments = state.payments
+        .filter((item) => inPeriod(item.date, filters.period) && !paymentIsCredit(item))
+        .filter((item) => !filters.clientId || item.clientId === filters.clientId);
+      const rows = [];
+      let accumulated = 0;
+      const cursor = new Date(`${startDate}T12:00:00`);
+      for (let guard = 0; guard < 400; guard += 1) {
+        const date = localDateKey(cursor);
+        if (date > endDate) break;
+        const dayPayments = payments.filter((item) => item.date === date);
+        const total = dayPayments.reduce((sum, item) => sum + Number(item.amount), 0);
+        accumulated += total;
+        rows.push({ date, weekday: cursor.toLocaleDateString("pt-BR", { weekday: "long" }), count: dayPayments.length, total, accumulated });
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return rows;
+    }
+  },
+  {
+    id: "paymentsByClient",
+    group: "Pagamentos",
+    label: "Recebido por cliente",
+    description: "Total que cada cliente pagou com data dentro do período, com a quantidade de pagamentos, a data do último pagamento no período e a participação percentual no total recebido. Créditos gerados automaticamente pelo sistema não entram. Ordenado de quem mais pagou para quem menos pagou.",
+    columns: [
+      { key: "client", label: "Cliente", value: (row) => row.client.name, pdfWidth: 1.8 },
+      { key: "count", label: "Pagamentos", align: "right", summable: true, raw: (row) => row.count, value: (row) => String(row.count) },
+      { key: "total", label: "Total pago", align: "right", summable: true, raw: (row) => row.total, value: (row) => money.format(row.total) },
+      { key: "lastPayment", label: "Último pagamento", value: (row) => formatDate(row.lastPayment) },
+      { key: "share", label: "% do total", align: "right", value: (row) => `${row.share.toFixed(1)}%` }
+    ],
+    getRows(filters) {
+      const rows = state.clients
+        .filter((client) => matchesSearch(filters.search, client.name))
+        .map((client) => {
+          const payments = state.payments.filter((item) => item.clientId === client.id && inPeriod(item.date, filters.period) && !paymentIsCredit(item));
+          return {
+            client,
+            count: payments.length,
+            total: payments.reduce((sum, item) => sum + Number(item.amount), 0),
+            lastPayment: payments.map((item) => item.date).sort().pop() || ""
+          };
+        })
+        .filter((row) => row.count)
+        .sort((a, b) => b.total - a.total);
+      const grandTotal = rows.reduce((sum, row) => sum + row.total, 0) || 1;
+      return rows.map((row) => ({ ...row, share: (row.total / grandTotal) * 100 }));
+    }
+  },
+  {
+    id: "openCredits",
+    group: "Pagamentos",
+    label: "Créditos em aberto",
+    description: "Fotografia de HOJE (o período escolhido não muda o resultado): pagamentos que ainda não foram abatidos em nenhuma cobrança — créditos de sobra de pagamento e adiantamentos feitos antes de gerar a cobrança. Uma linha por pagamento, mostrando o cliente, a data, o tipo e o valor disponível para abater na próxima cobrança.",
+    needsClient: true,
+    columns: [
+      { key: "client", label: "Cliente", value: (row) => clientById(row.clientId)?.name || "", pdfWidth: 1.6 },
+      { key: "date", label: "Data", value: (row) => formatDate(row.date) },
+      { key: "kind", label: "Tipo", value: (row) => paymentIsCredit(row) ? "Crédito de pagamento" : "Adiantamento sem cobrança", pdfWidth: 1.4 },
+      { key: "method", label: "Forma", value: (row) => row.method || "—" },
+      { key: "amount", label: "Valor disponível", align: "right", summable: true, raw: (row) => Number(row.amount), value: (row) => money.format(Number(row.amount)) },
+      { key: "note", label: "Observação", value: (row) => row.note || "—", pdfWidth: 1.4 }
+    ],
+    getRows(filters) {
+      return state.clients
+        .filter((client) => !filters.clientId || client.id === filters.clientId)
+        .flatMap((client) => availableAdvancePayments(client.id))
+        .filter((item) => matchesSearch(filters.search, clientById(item.clientId)?.name, item.method, item.note))
+        .sort((a, b) => (clientById(a.clientId)?.name || "").localeCompare(clientById(b.clientId)?.name || "") || a.date.localeCompare(b.date));
+    }
   }
 ];
+
 
 window.REPORT_DEFINITIONS = REPORT_DEFINITIONS;
 window.REPORT_ROW_WARNING_LIMIT = REPORT_ROW_WARNING_LIMIT;
@@ -11184,7 +11454,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=279").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=280").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

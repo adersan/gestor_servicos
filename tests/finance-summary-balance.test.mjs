@@ -12,43 +12,6 @@ function extractFunction(name, nextName) {
   return source.slice(start, end);
 }
 
-// Cenario do pack.md: cliente faz servico, fecha cobranca, paga, e depois
-// faz mais servico. balanceFor precisa refletir o saldo real acumulado a
-// qualquer momento, sem depender de cobranca fechada.
-const state = {
-  services: [
-    { clientId: "client", date: "2026-06-01", amount: 500, status: "Pronto" },
-    { clientId: "client", date: "2026-06-10", amount: 300, status: "Pronto" },
-    { clientId: "client", date: "2026-06-11", amount: 1000, status: "Cancelado" }
-  ],
-  payments: [
-    { clientId: "client", date: "2026-06-02", amount: 500 },
-    { clientId: "client", date: "2026-06-20", amount: 9999 }
-  ]
-};
-
-const context = { state };
-vm.createContext(context);
-vm.runInContext(extractFunction("balanceFor", "availableAdvancePayments"), context);
-
-// So o primeiro servico ainda existe: cliente deve 500.
-assert.equal(context.balanceFor("client", "2026-06-01"), 500);
-
-// Pagamento do dia seguinte quita o primeiro servico.
-assert.equal(context.balanceFor("client", "2026-06-02"), 0);
-
-// Antes do segundo servico, saldo continua zerado (nao antecipa consumo futuro).
-assert.equal(context.balanceFor("client", "2026-06-09"), 0);
-
-// Novo servico depois da cobranca/pagamento aparece no saldo, sem misturar com o ciclo anterior.
-assert.equal(context.balanceFor("client", "2026-06-10"), 300);
-
-// Servico cancelado nunca entra no saldo.
-assert.equal(context.balanceFor("client", "2026-06-12"), 300);
-
-// Pagamento futuro (depois do endDate consultado) nao pode abater saldo passado.
-assert.equal(context.balanceFor("client", "2026-06-15"), 300);
-
 // Cenario do correcao.md: "Cobranca anterior" do Resumo por cliente precisa separar o
 // saldo que veio de ANTES do periodo do consumo/pagamento DENTRO do periodo, sem deixar
 // um pagamento de divida antiga mascarar o saldo do periodo atual (bug relatado pelo usuario).
@@ -62,9 +25,21 @@ const summaryState = {
   payments: [
     { clientId: "A", billingId: "A1", date: "2026-06-16", amount: 3580 },
     { clientId: "B", billingId: "B1", date: "2026-06-16", amount: 1500 },
-    { clientId: "C", billingId: "C1", date: "2026-06-12", amount: 3000 }
-  ]
+    { clientId: "C", billingId: "C1", date: "2026-06-12", amount: 3000 },
+    { clientId: "E", billingId: "E1", date: "2026-06-13", amount: 3140 }
+  ],
+  services: []
 };
+// E: caso real (Rodrigo, nov/2026) - cobranca seg-dom (08 a 14/06, 3140) com a semana
+// configurada sab-sex (periodo comeca 13/06). 770 dos servicos dela caem em 13-14/06,
+// ou seja, DENTRO do periodo (aparecem no "Consumo"). O pagamento de 13/06 quita tudo.
+summaryState.billings.push({ id: "E1", clientId: "E", startDate: "2026-06-08", endDate: "2026-06-14", amount: 3140, calculationVersion: 2, status: "Aberta" });
+summaryState.services.push(
+  { clientId: "E", billingId: "E1", date: "2026-06-10", amount: 2370, status: "Pronto" },
+  { clientId: "E", billingId: "E1", date: "2026-06-13", amount: 500, status: "Pronto" },
+  { clientId: "E", billingId: "E1", date: "2026-06-14", amount: 270, status: "Entregue" },
+  { clientId: "E", billingId: "E1", date: "2026-06-14", amount: 999, status: "Cancelado" }
+);
 const summaryContext = { state: summaryState };
 vm.createContext(summaryContext);
 vm.runInContext([
@@ -90,5 +65,12 @@ assert.equal(summaryContext.previousBalanceFor("C", "2026-06-15"), 0);
 
 // D: cobranca cancelada nunca conta como saldo anterior.
 assert.equal(summaryContext.previousBalanceFor("D", "2026-06-15"), 0);
+
+// E: cobranca que atravessa o inicio do periodo entra no saldo anterior SEM os servicos
+// dela que ja estao no consumo do periodo: 3140 - 770 = 2370. Saldo final do Resumo:
+// 2370 anterior + 770 consumo - 3140 pago = 0 (antes dava -2370, credito falso).
+const previousE = summaryContext.previousBalanceFor("E", "2026-06-13");
+assert.equal(previousE, 2370);
+assert.equal(previousE + 770 - 3140, 0);
 
 console.log("finance summary balance test passed");

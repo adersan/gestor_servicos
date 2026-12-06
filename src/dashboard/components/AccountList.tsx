@@ -30,7 +30,7 @@ export function AccountList({ rows }: { rows: AccountRow[] }) {
                 <p className="truncate text-xs text-muted">{row.client.priceGroup}</p>
               </div>
               <span className="hidden whitespace-nowrap text-xs text-muted sm:inline">
-                {money.format(row.serviceAmount)} / abatido {money.format(row.paymentAmount)}
+                Anterior {money.format(row.previousAmount)} · consumo {money.format(row.serviceAmount)} / pago {money.format(row.paymentAmount)}
               </span>
               <strong className={`whitespace-nowrap ${row.balance < 0 ? "text-danger" : "text-ink"}`}>
                 {money.format(row.balance)}

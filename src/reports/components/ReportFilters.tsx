@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarClock, Search } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Search } from "lucide-react";
 
 import { reportFilterVisible } from "@/reports/data";
 import type { ReportDefinition } from "@/types/global";
@@ -20,15 +20,20 @@ export function ReportFilters({
   def,
   filters,
   onChange,
+  periodMode,
   onWeek,
-  onMonth
+  onMonth,
+  onShift
 }: {
   def: ReportDefinition;
   filters: ReportFiltersState;
   onChange: (next: Partial<ReportFiltersState>) => void;
+  periodMode: "week" | "month";
   onWeek: () => void;
   onMonth: () => void;
+  onShift: (direction: 1 | -1) => void;
 }) {
+  const shiftUnit = periodMode === "month" ? "mês" : "semana";
   const [clientText, setClientText] = useState(filters.clientName);
   const [supplierText, setSupplierText] = useState(filters.supplierName);
   const { clients, suppliers } = window.getAppState();
@@ -36,14 +41,37 @@ export function ReportFilters({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onWeek} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink">
+        <button type="button" onClick={onWeek} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${periodMode === "week" ? "border-primary bg-[var(--primary-10)] text-primary" : "border-border text-ink"}`}>
           <CalendarClock className="h-3.5 w-3.5" />
           Semana atual
         </button>
-        <button type="button" onClick={onMonth} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-ink">
+        <button type="button" onClick={onMonth} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${periodMode === "month" ? "border-primary bg-[var(--primary-10)] text-primary" : "border-border text-ink"}`}>
           <CalendarClock className="h-3.5 w-3.5" />
           Mês atual
         </button>
+        <div className="flex items-center overflow-hidden rounded-lg border border-border">
+          <button
+            type="button"
+            onClick={() => onShift(-1)}
+            aria-label={periodMode === "month" ? "Mês anterior" : "Semana anterior"}
+            title={periodMode === "month" ? "Mês anterior" : "Semana anterior"}
+            className="flex h-8 w-8 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="whitespace-nowrap px-2 text-xs font-semibold text-ink">
+            {filters.startDate && filters.endDate ? window.periodLabel({ startDate: filters.startDate, endDate: filters.endDate }) : shiftUnit}
+          </span>
+          <button
+            type="button"
+            onClick={() => onShift(1)}
+            aria-label={periodMode === "month" ? "Próximo mês" : "Próxima semana"}
+            title={periodMode === "month" ? "Próximo mês" : "Próxima semana"}
+            className="flex h-8 w-8 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface p-3">

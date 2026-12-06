@@ -245,6 +245,7 @@ export interface ReportDefinition {
   id: string;
   group: string;
   label: string;
+  description?: string;
   needsClient?: boolean;
   needsSupplier?: boolean;
   searchable?: boolean;
