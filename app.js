@@ -7779,31 +7779,96 @@ async function extrasPrepareRemoveBgUpload(file) {
   return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
 }
 
+// Remocao de fundo 100% no navegador (a API do remove.bg foi encerrada em 01/12/2026).
+// Modelo ormbg (Apache-2.0) via transformers.js, carregado sob demanda do CDN so quando
+// o usuario clica "Remover fundo" - nao pesa no carregamento normal do painel. O modelo
+// fica guardado no Cache Storage do navegador (cache "transformers-cache"), entao o
+// download so acontece no primeiro uso de cada aparelho.
+// WebGPU (fp16, ~88MB, ~5s/imagem) quando o aparelho suporta; senao WASM (uint8, ~44MB,
+// ~15s/imagem, roda numa thread so porque o site nao e cross-origin isolated).
+const EXTRAS_BG_TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
+const EXTRAS_BG_MODEL_ID = "onnx-community/ormbg-ONNX";
+let extrasBgSegmenterPromise = null;
+
+async function extrasBgWebGpuAvailable() {
+  try {
+    return Boolean(navigator.gpu && await navigator.gpu.requestAdapter());
+  } catch {
+    return false;
+  }
+}
+
+function extrasBgLoadSegmenter(device, onProgress) {
+  return import(EXTRAS_BG_TRANSFORMERS_URL).then(({ pipeline }) => pipeline("background-removal", EXTRAS_BG_MODEL_ID, {
+    device,
+    dtype: device === "webgpu" ? "fp16" : "uint8",
+    progress_callback: onProgress
+  }));
+}
+
+async function extrasBgRemoveLocally(file, onProgress) {
+  const imageUrl = URL.createObjectURL(file);
+  try {
+    if (!extrasBgSegmenterPromise) {
+      const device = await extrasBgWebGpuAvailable() ? "webgpu" : "wasm";
+      extrasBgSegmenterPromise = extrasBgLoadSegmenter(device, onProgress).then((segmenter) => ({ segmenter, device }));
+      // Falha de carga (rede/CDN) nao pode ficar "presa" - limpa pra tentar de novo no proximo clique.
+      extrasBgSegmenterPromise.catch(() => { extrasBgSegmenterPromise = null; });
+    }
+    let { segmenter, device } = await extrasBgSegmenterPromise;
+    let output;
+    try {
+      output = await segmenter(imageUrl);
+    } catch (error) {
+      if (device !== "webgpu") throw error;
+      // Alguns drivers/GPUs anunciam WebGPU mas falham ao executar o modelo - cai pro WASM.
+      console.warn("Remoção de fundo via WebGPU falhou, usando WASM:", error);
+      extrasBgSegmenterPromise = extrasBgLoadSegmenter("wasm", onProgress).then((s) => ({ segmenter: s, device: "wasm" }));
+      extrasBgSegmenterPromise.catch(() => { extrasBgSegmenterPromise = null; });
+      ({ segmenter } = await extrasBgSegmenterPromise);
+      output = await segmenter(imageUrl);
+    }
+    // transformers.js 4.x devolve a imagem direto; 3.x devolvia uma lista.
+    const resultImage = Array.isArray(output) ? output[0] : output;
+    const resultCanvas = resultImage.toCanvas();
+    const rawCanvas = document.createElement("canvas");
+    rawCanvas.width = resultCanvas.width;
+    rawCanvas.height = resultCanvas.height;
+    rawCanvas.getContext("2d").drawImage(resultCanvas, 0, 0);
+    return rawCanvas;
+  } finally {
+    URL.revokeObjectURL(imageUrl);
+  }
+}
+
 async function extrasProceedRemoveBg() {
   if (!extrasPendingFile) return;
+  const loadingTitle = document.getElementById("extrasLoadingTitle");
+  const loadingSubtitle = document.getElementById("extrasLoadingSubtitle");
+  loadingTitle.textContent = "Removendo o fundo…";
+  loadingSubtitle.textContent = "Processando no próprio aparelho. Pode levar alguns segundos.";
   extrasShowPanel("loading");
-  try {
-    const { data } = await window.supabaseClient.auth.getSession();
-    const accessToken = data.session?.access_token;
-    if (!accessToken) throw new Error("Sua sessão administrativa expirou.");
-    const uploadFile = await extrasPrepareRemoveBgUpload(extrasPendingFile);
-    const formData = new FormData();
-    formData.append("imagem", uploadFile, uploadFile.name || "imagem.png");
-    const response = await fetch("/.netlify/functions/remove-bg", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}` },
-      body: formData
-    });
-    if (!response.ok) {
-      const result = await response.json().catch(() => ({}));
-      throw new Error(result.error || "Não foi possível remover o fundo da imagem.");
+  // Progresso do download do modelo (so aparece no primeiro uso do aparelho).
+  const onProgress = (info) => {
+    if (info.status === "progress" && /\.onnx$/.test(info.file || "")) {
+      loadingTitle.textContent = "Baixando a IA de remoção de fundo…";
+      loadingSubtitle.textContent = `${Math.round(info.progress || 0)}% — só na primeira vez neste aparelho.`;
+    } else if (info.status === "ready") {
+      loadingTitle.textContent = "Removendo o fundo…";
+      loadingSubtitle.textContent = "Processando no próprio aparelho. Pode levar alguns segundos.";
     }
-    const resultBlob = await response.blob();
-    const bitmap = await createImageBitmap(resultBlob);
-    const rawCanvas = document.createElement("canvas");
-    rawCanvas.width = bitmap.width;
-    rawCanvas.height = bitmap.height;
-    rawCanvas.getContext("2d").drawImage(bitmap, 0, 0);
+  };
+  try {
+    const uploadFile = await extrasPrepareRemoveBgUpload(extrasPendingFile);
+    let rawCanvas;
+    try {
+      rawCanvas = await extrasBgRemoveLocally(uploadFile, onProgress);
+    } catch (error) {
+      console.error("Falha ao remover fundo localmente:", error);
+      throw new Error(navigator.onLine === false
+        ? "Sem internet para baixar a IA de remoção de fundo. Conecte-se e tente novamente."
+        : "Não foi possível remover o fundo da imagem neste aparelho.");
+    }
     extrasRawResultCanvas = extrasTrimTransparentEdges(rawCanvas);
     extrasSensitivity = 0;
     document.getElementById("extrasSensitivity").value = 0;
@@ -7814,6 +7879,9 @@ async function extrasProceedRemoveBg() {
   } catch (error) {
     document.getElementById("extrasErrorMessage").textContent = error.message;
     extrasShowPanel("error");
+  } finally {
+    loadingTitle.textContent = "Processando a imagem…";
+    loadingSubtitle.textContent = "Isso leva alguns segundos.";
   }
 }
 
@@ -11454,7 +11522,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=281").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=282").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

@@ -1,4 +1,4 @@
-const CACHE = "gestor-servicos-v325";
+const CACHE = "gestor-servicos-v326";
 const ASSETS = [
   "./",
   "index.html",
@@ -13,7 +13,7 @@ const ASSETS = [
   "config.js?v=31",
   "auth.js?v=30",
   "data.js?v=60",
-  "app.js?v=251",
+  "app.js?v=252",
   "supplier.js?v=72",
   "react/dashboard.js?v=10",
   "react/dashboard.css?v=10",
@@ -85,6 +85,10 @@ self.addEventListener("fetch", (event) => {
   // requisicoes nao-GET quando repassadas via fetch(event.request) - foi a causa real
   // do erro "Failed to parse body as FormData" no upload de imagem do Extras no celular.
   if (event.request.method !== "GET") return;
+  // Modelo de IA da remocao de fundo (Extras, ~44-88MB) vem do Hugging Face e ja e
+  // guardado pelo proprio transformers.js no cache dele - nao duplicar aqui.
+  const host = new URL(event.request.url).hostname;
+  if (host.endsWith("huggingface.co") || host.endsWith("hf.co")) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
