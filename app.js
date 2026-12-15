@@ -7893,6 +7893,9 @@ function extrasSetBeforeAfterSource(source) {
     "hidden",
     source !== "generate-handwriting"
   );
+  // Dica so pro "Remover fundo": partes da mesma cor do fundo (ex.: branco de desenho
+  // sobre fundo branco) a IA local apaga junto - o pincel Restaurar recupera.
+  document.getElementById("extrasRestoreTip")?.classList.toggle("hidden", source !== "remove-bg");
   extrasShowSaveSignatureForm(false);
 }
 
@@ -11522,7 +11525,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=282").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=283").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

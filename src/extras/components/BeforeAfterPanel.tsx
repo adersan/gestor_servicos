@@ -16,6 +16,10 @@ export function BeforeAfterPanel() {
         Sensibilidade do recorte (mais alto = bordas mais rígidas)
         <input type="range" id="extrasSensitivity" min={0} max={100} defaultValue={0} />
       </label>
+      <p id="extrasRestoreTip" className="meta extras-restore-tip hidden">
+        Alguma parte da imagem sumiu? Clique em <strong>Continuar editando</strong> e passe o pincel{" "}
+        <strong>Restaurar</strong> por cima para trazê-la de volta.
+      </p>
       <div className="extras-preview-actions">
         <button type="button" className="secondary" data-extras-action="cancel-before-after">
           Cancelar
