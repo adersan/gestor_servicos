@@ -19,17 +19,8 @@ export function UploadPanel() {
           <svg viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3Z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
         </span>
         <span>
-          <strong>Escrita personalizada</strong>
-          <small>Gere um texto ou assinatura estilizada e exporte em PNG transparente</small>
-        </span>
-      </button>
-      <button type="button" className="extras-signature-entry" data-dialog="savedSignaturesDialog">
-        <span aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
-        </span>
-        <span>
-          <strong>Minhas assinaturas</strong>
-          <small>Veja, renomeie ou reutilize assinaturas digitalizadas/geradas anteriormente</small>
+          <strong>Assinaturas</strong>
+          <small>Use um modelo salvo, carregue uma assinatura de uma imagem ou escreva com fonte — salve como modelo ou baixe em PNG</small>
         </span>
       </button>
     </div>

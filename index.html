@@ -12,7 +12,7 @@
       if (savedTheme && savedTheme !== "verde") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=172">
+  <link rel="stylesheet" href="styles.css?v=173">
 </head>
 <body class="auth-loading">
   <section id="authScreen" class="auth-screen" aria-live="polite">
@@ -787,11 +787,7 @@
         </div>
         <button type="button" class="extras-signature-entry" data-dialog="signatureDialog">
           <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3Z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></span>
-          <span><strong>Escrita personalizada</strong><small>Gere um texto ou assinatura estilizada e exporte em PNG transparente</small></span>
-        </button>
-        <button type="button" class="extras-signature-entry" data-dialog="savedSignaturesDialog">
-          <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></span>
-          <span><strong>Minhas assinaturas</strong><small>Veja, renomeie ou reutilize assinaturas digitalizadas/geradas anteriormente</small></span>
+          <span><strong>Assinaturas</strong><small>Use um modelo salvo, carregue uma assinatura de uma imagem ou escreva com fonte — salve como modelo ou baixe em PNG</small></span>
         </button>
       </div>
 
@@ -923,7 +919,7 @@
           <div class="extras-icon-category">
             <span class="extras-category-label">Mais</span>
             <div class="extras-icon-group">
-              <button type="button" class="extras-icon-btn" data-dialog="signatureDialog" title="Escrita personalizada" aria-label="Escrita personalizada"><svg viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3Z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></button>
+              <button type="button" class="extras-icon-btn" data-dialog="signatureDialog" title="Assinaturas" aria-label="Assinaturas"><svg viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3Z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></button>
             </div>
           </div>
         </div>
@@ -2131,92 +2127,160 @@
 
   <dialog id="signatureDialog" class="wide-dialog">
     <div class="dialog-heading">
-      <h2>Escrita personalizada</h2>
+      <h2>Assinaturas</h2>
       <div class="dialog-heading-actions">
-        <button class="secondary" type="button" id="signatureAddToEditorButton" disabled>Adicionar ao editor</button>
-        <button class="secondary" type="button" id="signatureExportPngButton" disabled>Exportar PNG</button>
         <button class="icon-button" data-close-dialog>×</button>
       </div>
     </div>
     <div class="signature-dialog-content">
-      <label>Texto<input id="signatureTextInput" type="text" maxlength="150" placeholder="Digite o texto"></label>
-
-      <div class="signature-preview-wrap extras-canvas-checkered">
-        <canvas id="signaturePreviewCanvas" class="hidden"></canvas>
-        <p id="signaturePreviewHint" class="meta"></p>
+      <div class="signature-tabs" role="tablist">
+        <button type="button" class="signature-tab active" data-signature-tab="saved" role="tab">Meus modelos</button>
+        <button type="button" class="signature-tab" data-signature-tab="image" role="tab">Carregar modelo</button>
+        <button type="button" class="signature-tab" data-signature-tab="font" role="tab">Escrever com fonte</button>
       </div>
 
-      <div class="signature-controls">
-        <label class="extras-range-label">Tamanho<input type="range" id="signatureSize" min="16" max="120" value="42"></label>
-        <label class="signature-color-field">Cor<input type="color" id="signatureColor" value="#111111"></label>
-        <label class="extras-range-label">Inclinação<input type="range" id="signatureSlant" min="-30" max="30" value="0"></label>
-        <label class="extras-range-label">Espaçamento<input type="range" id="signatureLetterSpacing" min="-5" max="20" value="0"></label>
-      </div>
-
-      <div class="signature-model-picker-row">
-        <div class="signature-model-picker" id="signatureModelPicker">
-          <button type="button" id="signatureModelPickerTrigger" class="signature-model-picker-trigger">
-            <span id="signatureModelPickerLabel">Escolher modelo</span>
-            <span class="signature-model-picker-caret" aria-hidden="true">▾</span>
-          </button>
-          <div id="signatureModelPickerPanel" class="signature-model-picker-panel hidden">
-            <button type="button" id="signatureNewModelCard" class="signature-model-list-add" title="Novo modelo" aria-label="Novo modelo">+</button>
-            <div id="signatureModelList" class="signature-model-list"></div>
-          </div>
-        </div>
-        <div id="signatureModelActions" class="signature-model-actions hidden">
-          <span class="meta">Selecionado: <strong id="signatureSelectedModelName"></strong></span>
+      <div id="signatureTabSaved" class="signature-tab-panel">
+        <p class="meta">Seus modelos de assinatura salvos. Use direto no editor, baixe, crie uma variação ou gere outro texto com a mesma letra.</p>
+        <button type="button" class="table-action" id="savedSignatureAddNewButton">+ Carregar novo modelo</button>
+        <div id="savedSignaturesGrid" class="signature-model-grid"></div>
+        <div id="savedSignaturesActions" class="signature-model-actions hidden">
+          <span class="meta">Selecionada: <strong id="savedSignatureSelectedName"></strong></span>
           <div class="signature-model-actions-buttons">
-            <button class="table-action" type="button" id="signatureRenameButton">Renomear</button>
-            <button class="table-action" type="button" id="signatureDuplicateButton">Duplicar</button>
-            <button class="table-action danger" type="button" id="signatureDeleteButton">Excluir</button>
+            <button class="table-action" type="button" id="savedSignatureVariationButton">Criar variação</button>
+            <button class="table-action" type="button" id="savedSignatureUseForGenerationButton" title="Escrever outro texto imitando esta letra (IA, experimental)">Outro texto (IA)</button>
+            <button class="table-action" type="button" id="savedSignatureRenameButton">Renomear</button>
+            <button class="table-action" type="button" id="savedSignatureDownloadButton">Baixar PNG</button>
+            <button class="table-action danger" type="button" id="savedSignatureDeleteButton">Excluir</button>
           </div>
-          <div id="signatureRenameRow" class="signature-rename-row hidden">
-            <input id="signatureRenameInput" type="text" maxlength="60" placeholder="Novo nome do modelo">
-            <button class="secondary" type="button" id="signatureRenameCancelButton">Cancelar</button>
-            <button class="primary" type="button" id="signatureRenameConfirmButton">Salvar</button>
+          <div id="savedSignatureRenameRow" class="signature-rename-row hidden">
+            <input id="savedSignatureRenameInput" type="text" maxlength="60" placeholder="Novo nome da assinatura">
+            <button class="secondary" type="button" id="savedSignatureRenameCancelButton">Cancelar</button>
+            <button class="primary" type="button" id="savedSignatureRenameConfirmButton">Salvar</button>
           </div>
+        </div>
+        <div class="signature-panel-actions">
+          <button class="secondary" type="button" id="savedSignatureAddToEditorButton" disabled>Usar no editor</button>
         </div>
       </div>
 
-      <div id="signatureNewModelForm" class="signature-new-model-form hidden">
-        <label>Nome do modelo<input id="signatureModelName" type="text" maxlength="60" placeholder="Ex.: Assinatura clássica"></label>
-        <div class="signature-new-model-file-row">
-          <label class="signature-new-model-file-field">Arquivo de fonte (.ttf, .otf, .woff, .woff2)<input id="signatureModelFontFile" type="file" accept=".ttf,.otf,.woff,.woff2"></label>
-          <div class="signature-new-model-actions">
-            <button class="secondary" type="button" id="signatureCancelNewModelButton">Cancelar</button>
-            <button class="primary" type="button" id="signatureSaveModelButton">Salvar modelo</button>
+      <div id="signatureTabImage" class="signature-tab-panel hidden">
+      <div id="signatureCopyPick" class="signature-copy-pick">
+        <button type="button" class="extras-dropzone signature-copy-dropzone" id="signatureCopyPickButton">
+          <strong>Escolher imagem da assinatura</strong>
+          <span class="meta">Foto ou digitalização de uma assinatura feita em papel — PNG, JPG ou WEBP</span>
+        </button>
+        <input type="file" id="signatureCopyFileInput" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+      <div id="signatureCopyWork" class="signature-copy-work hidden">
+        <p id="signatureCopyTitle" class="meta"></p>
+        <div class="signature-preview-wrap extras-canvas-checkered signature-copy-preview">
+          <canvas id="signatureCopyCanvas"></canvas>
+        </div>
+        <div id="signatureCopyCleanGroup" class="signature-copy-group">
+          <div class="signature-copy-group-heading"><strong>Limpeza</strong>
+            <label class="signature-copy-toggle"><input type="checkbox" id="signatureCopyCleanEnabled" checked> Tratar a imagem (tirar fundo, poeira e manchas)</label>
+          </div>
+          <div id="signatureCopyCleanControls">
+          <label class="extras-range-label">Captar traço (mais alto = pega traços mais claros)<input type="range" id="signatureCopyThreshold" min="0" max="100" value="50"></label>
+          <label class="extras-range-label">Remover poeira e pontos soltos<input type="range" id="signatureCopyDust" min="0" max="100" value="30"></label>
+          <div class="signature-copy-eraser-row">
+            <button type="button" class="table-action" id="signatureCopyEraserButton" aria-pressed="false">Borracha (riscos e manchas)</button>
+            <label class="extras-range-label signature-copy-eraser-size hidden" id="signatureCopyEraserSizeGroup">Tamanho da borracha<input type="range" id="signatureCopyEraserSize" min="4" max="80" value="20"></label>
+            <button type="button" class="table-action hidden" id="signatureCopyEraserUndoButton">Desfazer borracha</button>
+          </div>
           </div>
         </div>
-        <p class="meta">Use apenas fontes que você tenha autorização para utilizar.</p>
+        <div class="signature-copy-group">
+          <strong>Aparência</strong>
+          <div class="signature-copy-colors">
+            <button type="button" class="table-action active" data-signature-copy-color="original">Cor original</button>
+            <button type="button" class="table-action" data-signature-copy-color="#111111">Preto</button>
+            <button type="button" class="table-action" data-signature-copy-color="#1a3a8f">Azul caneta</button>
+            <label class="signature-color-field">Outra<input type="color" id="signatureCopyColor" value="#111111"></label>
+          </div>
+          <label class="extras-range-label">Espessura<input type="range" id="signatureCopyThickness" min="-2" max="3" value="0"></label>
+          <label class="extras-range-label">Inclinação<input type="range" id="signatureCopySlant" min="-25" max="25" value="0"></label>
+          <label class="extras-range-label">Rotação<input type="range" id="signatureCopyRotation" min="-15" max="15" value="0"></label>
+          <label class="extras-range-label">Largura<input type="range" id="signatureCopyWidth" min="70" max="130" value="100"></label>
+          <div class="signature-copy-eraser-row">
+            <button type="button" class="table-action" id="signatureCopyRandomButton">Variação aleatória</button>
+            <button type="button" class="table-action" id="signatureCopyResetButton">Voltar ao original</button>
+          </div>
+        </div>
+        <div class="signature-copy-save-row">
+          <input type="text" id="signatureCopyName" maxlength="60" placeholder="Nome para salvar a assinatura">
+          <button type="button" class="primary" id="signatureCopySaveButton">Salvar em Meus modelos</button>
+        </div>
+        <div class="signature-copy-actions">
+          <button type="button" class="secondary" id="signatureCopyChangeButton">Trocar imagem</button>
+          <button type="button" class="secondary" id="signatureCopyDownloadButton">Baixar PNG</button>
+          <button type="button" class="secondary" id="signatureCopyAddToEditorButton">Usar no editor</button>
+        </div>
+      </div>
       </div>
 
-    </div>
-  </dialog>
+      <div id="signatureTabFont" class="signature-tab-panel hidden">
+        <p class="meta">Escolha uma fonte (ou anexe uma nova pelo "+") e digite o texto.</p>
+        <label>Texto<input id="signatureTextInput" type="text" maxlength="150" placeholder="Digite o texto"></label>
 
-  <dialog id="savedSignaturesDialog" class="wide-dialog">
-    <div class="dialog-heading"><h2>Minhas assinaturas</h2><button class="icon-button" data-close-dialog>×</button></div>
-    <div class="signature-dialog-content">
-      <p class="meta">Assinaturas já digitalizadas ou geradas por IA, prontas pra reutilizar sem repetir o processamento.</p>
-      <button type="button" class="table-action" id="savedSignatureAddNewButton">+ Adicionar nova assinatura</button>
-      <div id="savedSignaturesGrid" class="signature-model-grid"></div>
-      <div id="savedSignaturesActions" class="signature-model-actions hidden">
-        <span class="meta">Selecionada: <strong id="savedSignatureSelectedName"></strong></span>
-        <div class="signature-model-actions-buttons">
-          <button class="table-action" type="button" id="savedSignatureUseForGenerationButton">Gerar nova assinatura</button>
-          <button class="table-action" type="button" id="savedSignatureRenameButton">Renomear</button>
-          <button class="table-action" type="button" id="savedSignatureDownloadButton">Baixar PNG</button>
-          <button class="table-action danger" type="button" id="savedSignatureDeleteButton">Excluir</button>
+        <div class="signature-preview-wrap extras-canvas-checkered">
+          <canvas id="signaturePreviewCanvas" class="hidden"></canvas>
+          <p id="signaturePreviewHint" class="meta"></p>
         </div>
-        <div id="savedSignatureRenameRow" class="signature-rename-row hidden">
-          <input id="savedSignatureRenameInput" type="text" maxlength="60" placeholder="Novo nome da assinatura">
-          <button class="secondary" type="button" id="savedSignatureRenameCancelButton">Cancelar</button>
-          <button class="primary" type="button" id="savedSignatureRenameConfirmButton">Salvar</button>
+
+        <div class="signature-controls">
+          <label class="extras-range-label">Tamanho<input type="range" id="signatureSize" min="16" max="120" value="42"></label>
+          <label class="signature-color-field">Cor<input type="color" id="signatureColor" value="#111111"></label>
+          <label class="extras-range-label">Inclinação<input type="range" id="signatureSlant" min="-30" max="30" value="0"></label>
+          <label class="extras-range-label">Espaçamento<input type="range" id="signatureLetterSpacing" min="-5" max="20" value="0"></label>
+        </div>
+
+        <div class="signature-model-picker-row">
+          <div class="signature-model-picker" id="signatureModelPicker">
+            <button type="button" id="signatureModelPickerTrigger" class="signature-model-picker-trigger">
+              <span id="signatureModelPickerLabel">Escolher fonte</span>
+              <span class="signature-model-picker-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="signatureModelPickerPanel" class="signature-model-picker-panel hidden">
+              <button type="button" id="signatureNewModelCard" class="signature-model-list-add" title="Anexar nova fonte" aria-label="Anexar nova fonte">+</button>
+              <div id="signatureModelList" class="signature-model-list"></div>
+            </div>
+          </div>
+          <div id="signatureModelActions" class="signature-model-actions hidden">
+            <span class="meta">Selecionado: <strong id="signatureSelectedModelName"></strong></span>
+            <div class="signature-model-actions-buttons">
+              <button class="table-action" type="button" id="signatureRenameButton">Renomear</button>
+              <button class="table-action" type="button" id="signatureDuplicateButton">Duplicar</button>
+              <button class="table-action danger" type="button" id="signatureDeleteButton">Excluir</button>
+            </div>
+            <div id="signatureRenameRow" class="signature-rename-row hidden">
+              <input id="signatureRenameInput" type="text" maxlength="60" placeholder="Novo nome do modelo">
+              <button class="secondary" type="button" id="signatureRenameCancelButton">Cancelar</button>
+              <button class="primary" type="button" id="signatureRenameConfirmButton">Salvar</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="signatureNewModelForm" class="signature-new-model-form hidden">
+          <label>Nome da fonte<input id="signatureModelName" type="text" maxlength="60" placeholder="Ex.: Cursiva clássica"></label>
+          <div class="signature-new-model-file-row">
+            <label class="signature-new-model-file-field">Arquivo de fonte (.ttf, .otf, .woff, .woff2)<input id="signatureModelFontFile" type="file" accept=".ttf,.otf,.woff,.woff2"></label>
+            <div class="signature-new-model-actions">
+              <button class="secondary" type="button" id="signatureCancelNewModelButton">Cancelar</button>
+              <button class="primary" type="button" id="signatureSaveModelButton">Salvar fonte</button>
+            </div>
+          </div>
+          <p class="meta">Use apenas fontes que você tenha autorização para utilizar.</p>
+        </div>
+        <div class="signature-copy-save-row">
+          <input type="text" id="signatureFontSaveName" maxlength="60" placeholder="Nome para salvar a assinatura (opcional, usa o texto)">
+          <button type="button" class="primary" id="signatureFontSaveButton" disabled>Salvar em Meus modelos</button>
+        </div>
+        <div class="signature-panel-actions">
+          <button class="secondary" type="button" id="signatureExportPngButton" disabled>Baixar PNG</button>
+          <button class="secondary" type="button" id="signatureAddToEditorButton" disabled>Adicionar ao editor</button>
         </div>
       </div>
-    </div>
-    <div class="dialog-actions">
-      <button class="secondary" type="button" id="savedSignatureAddToEditorButton" disabled>Adicionar ao editor</button>
     </div>
   </dialog>
 
@@ -2812,7 +2876,7 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=60"></script>
-  <script src="app.js?v=253"></script>
+  <script src="app.js?v=254"></script>
   <script src="supplier.js?v=72"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=10">
   <script src="react/dashboard.js?v=10"></script>
@@ -2850,8 +2914,8 @@
   <script src="react/settings.js?v=1"></script>
   <link rel="stylesheet" href="react/help.css?v=1">
   <script src="react/help.js?v=1"></script>
-  <link rel="stylesheet" href="react/extras.css?v=2">
-  <script src="react/extras.js?v=2"></script>
+  <link rel="stylesheet" href="react/extras.css?v=3">
+  <script src="react/extras.js?v=3"></script>
   <script>
     (function () {
       var params = new URLSearchParams(location.search);

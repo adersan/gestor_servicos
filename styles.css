@@ -950,10 +950,6 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 750; }
 #signatureDialog[open] { display: flex; flex-direction: column; max-height: 88vh; }
 #signatureDialog .dialog-heading { padding: 20px 24px 0; margin-bottom: 0; cursor: move; user-select: none; touch-action: none; }
 #signatureDialog .dialog-actions { display: flex; gap: 10px; padding: 12px 24px 20px; margin-top: 0; }
-/* Mesmo padrao/mesmo motivo do #signatureDialog acima - dialog novo, mesma regra. */
-#savedSignaturesDialog[open] { display: flex; flex-direction: column; max-height: 88vh; }
-#savedSignaturesDialog .dialog-heading { padding: 20px 24px 0; margin-bottom: 0; }
-#savedSignaturesDialog .dialog-actions { display: flex; gap: 10px; padding: 12px 24px 20px; margin-top: 0; }
 #signatureDialog .dialog-heading-actions button.hidden { display: none; }
 .signature-dialog-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 4px; overflow-y: auto; padding: 12px 24px; }
 .signature-model-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
@@ -1008,6 +1004,38 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 750; }
 .extras-signature-entry strong { display: block; }
 .extras-signature-entry small { color: var(--muted); }
 .signature-preview-wrap canvas { max-width: 100%; }
+/* Janela unica Assinaturas: 3 abas (Meus modelos / Carregar modelo / Escrever com fonte). */
+/* Toda classe com display tem um par .hidden de especificidade maior (armadilha ja vista no Extras). */
+.signature-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.signature-tab { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--brand-ink); font-weight: 750; font-size: 13px; }
+.signature-tab.active { border-color: transparent; background: var(--brand); color: white; }
+.signature-tab-panel { display: flex; flex-direction: column; gap: 8px; }
+.signature-tab-panel.hidden { display: none; }
+.signature-panel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+.signature-panel-actions button.hidden { display: none; }
+.signature-copy-pick { display: flex; }
+.signature-copy-pick.hidden { display: none; }
+.signature-copy-dropzone { width: 100%; }
+.signature-copy-work { display: flex; flex-direction: column; gap: 10px; }
+.signature-copy-work.hidden { display: none; }
+.signature-copy-preview canvas { max-width: 100%; max-height: 260px; width: auto; height: auto; }
+.signature-copy-preview canvas.signature-copy-erasing { cursor: crosshair; touch-action: none; outline: 2px dashed var(--accent); outline-offset: 4px; }
+.signature-copy-group { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.signature-copy-group-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.signature-copy-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+.signature-copy-toggle input { width: auto; }
+#signatureCopyCleanControls { display: flex; flex-direction: column; gap: 8px; }
+#signatureCopyCleanControls.signature-copy-disabled { opacity: .45; pointer-events: none; }
+.signature-copy-eraser-row, .signature-copy-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.signature-copy-eraser-row .hidden, .signature-copy-eraser-row .extras-range-label.hidden { display: none; }
+.signature-copy-eraser-size { flex: 1 1 180px; }
+.signature-copy-colors .table-action.active, .signature-copy-eraser-row .table-action.active { border-color: transparent; background: var(--brand); color: white; }
+.signature-copy-colors .signature-color-field { flex-direction: row; align-items: center; }
+.signature-copy-colors .signature-color-field input { width: 44px; height: 34px; }
+.signature-copy-save-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.signature-copy-save-row input { flex: 1 1 200px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.signature-copy-save-row button { width: auto; padding-inline: 16px; }
+.signature-copy-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .extras-canvas-scroll.extras-panning canvas { cursor: grabbing; }
 .extras-brush-cursor { position: absolute; border: 2px solid rgba(23,63,53,.85); background: rgba(23,63,53,.12); border-radius: 50%; pointer-events: none; transform: translate(-50%,-50%); }
 .extras-brush-cursor.extras-brush-cursor-square { border-radius: 3px; }
@@ -1196,10 +1224,7 @@ kbd { display: inline-block; min-width: 28px; padding: 5px 7px; border: 1px soli
   dialog .dialog-heading h2 { font-size: 23px; }
   #serviceDialog .dialog-heading-actions { gap: 6px; }
   #serviceDialog .dialog-heading-actions .secondary { padding: 9px 10px; font-size: 11px; }
-  #signatureDialog .dialog-heading { flex-wrap: wrap; row-gap: 8px; }
-  #signatureDialog .dialog-heading h2 { flex: 1 1 100%; }
-  #signatureDialog .dialog-heading-actions { gap: 6px; }
-  #signatureDialog .dialog-heading-actions .secondary { padding: 8px 9px; font-size: 11px; }
+  #signatureDialog .signature-tab { padding: 7px 12px; font-size: 12px; }
   .signature-models-bar { gap: 14px; }
   #serviceDialog label { gap: 5px; }
   .service-status-dates { font-size: 10px; }

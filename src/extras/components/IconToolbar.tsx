@@ -89,7 +89,7 @@ export function IconToolbar() {
       <div className="extras-icon-category">
         <span className="extras-category-label">Mais</span>
         <div className="extras-icon-group">
-          <button type="button" className="extras-icon-btn" data-dialog="signatureDialog" title="Escrita personalizada" aria-label="Escrita personalizada">
+          <button type="button" className="extras-icon-btn" data-dialog="signatureDialog" title="Assinaturas" aria-label="Assinaturas">
             <svg viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3Z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
           </button>
         </div>

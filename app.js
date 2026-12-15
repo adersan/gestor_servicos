@@ -5260,8 +5260,8 @@ document.addEventListener("click", async (event) => {
     }
     if (dialogButton.dataset.dialog === "clientDialog") openClientForm();
     else if (dialogButton.dataset.dialog === "catalogDialog") openCatalogForm();
-    else if (dialogButton.dataset.dialog === "signatureDialog") openSignatureDialog();
-    else if (dialogButton.dataset.dialog === "savedSignaturesDialog") openSavedSignaturesDialog();
+    else if (dialogButton.dataset.dialog === "signatureDialog") openSignatureDialog("saved");
+    else if (dialogButton.dataset.dialog === "savedSignaturesDialog") openSignatureDialog("saved");
     else if (dialogButton.dataset.dialog === "serviceDialog") {
       const preferredClient = uniqueClientMatch(document.getElementById("serviceClientNameFilter").value);
       openEntryForm(null, preferredClient?.id || "");
@@ -7929,7 +7929,7 @@ async function extrasConfirmSaveSignature() {
     state.savedSignatures.push(item);
     await window.persistStateNow();
     extrasShowSaveSignatureForm(false);
-    showAppAlert("Assinatura salva com sucesso. Veja em \"Minhas assinaturas\".", { type: "success" });
+    showAppAlert("Assinatura salva com sucesso. Veja em Assinaturas > Meus modelos.", { type: "success" });
   } catch (error) {
     console.error("Falha ao salvar assinatura:", error);
     showAppAlert(error.message || "Não foi possível salvar a assinatura.", { type: "error" });
@@ -10431,7 +10431,7 @@ function signatureSyncModelActions() {
   const model = selectedSignatureModel();
   const bar = document.getElementById("signatureModelActions");
   document.getElementById("signatureRenameRow").classList.add("hidden");
-  document.getElementById("signatureModelPickerLabel").textContent = model ? model.name : "Escolher modelo";
+  document.getElementById("signatureModelPickerLabel").textContent = model ? model.name : "Escolher fonte";
   bar.classList.toggle("hidden", !model);
   if (!model) return;
   document.getElementById("signatureSelectedModelName").textContent = model.name;
@@ -10475,13 +10475,14 @@ async function signatureRenderPreview() {
   const model = (state.signatureModels || []).find((item) => item.id === signatureSelectedModelId);
   const style = signatureCurrentStyle();
   addButton.disabled = true;
+  document.getElementById("signatureFontSaveButton").disabled = true;
   exportButton.disabled = true;
   if (!(state.signatureModels || []).length) {
-    signatureSetPreviewHint("Cadastre um modelo de fonte em \"+ Novo modelo\" para começar.");
+    signatureSetPreviewHint("Anexe uma fonte pelo \"+\" de \"Escolher fonte\" para começar.");
     return;
   }
   if (!model) {
-    signatureSetPreviewHint("Selecione um modelo acima.");
+    signatureSetPreviewHint("Escolha uma fonte abaixo.");
     return;
   }
   if (!style.text) {
@@ -10534,6 +10535,7 @@ async function signatureRenderPreview() {
     underline: false
   });
   addButton.disabled = false;
+  document.getElementById("signatureFontSaveButton").disabled = false;
   exportButton.disabled = false;
 }
 
@@ -10792,7 +10794,7 @@ async function signatureSaveNewModel() {
     state.signatureModels = state.signatureModels || [];
     state.signatureModels.push(model);
     await window.persistStateNow();
-    showAppAlert("Modelo salvo com sucesso.", { type: "success" });
+    showAppAlert("Fonte salva com sucesso.", { type: "success" });
     signatureSelectedModelId = model.id;
     signatureShowNewModelForm(false);
     nameInput.value = "";
@@ -10804,15 +10806,15 @@ async function signatureSaveNewModel() {
       showAppAlert(error.userMessage, { type: "warning" });
     } else {
       console.error("Falha ao salvar modelo de assinatura:", error);
-      showAppAlert(error.message || "Não foi possível salvar o modelo.", { type: "error" });
+      showAppAlert(error.message || "Não foi possível salvar a fonte.", { type: "error" });
     }
   } finally {
     button.disabled = false;
-    button.textContent = "Salvar modelo";
+    button.textContent = "Salvar fonte";
   }
 }
 
-function openSignatureDialog() {
+function openSignatureDialog(tab = "saved") {
   // Reseta uma posicao arrastada em sessao anterior - reabrir sempre comeca
   // centralizado, so fica onde o usuario deixou dentro da MESMA abertura.
   const dialogEl = document.getElementById("signatureDialog");
@@ -10834,6 +10836,10 @@ function openSignatureDialog() {
     "hidden",
     document.getElementById("extrasEditorPanel").classList.contains("hidden")
   );
+  savedSignatureSelectedId = null;
+  renderSavedSignaturesGallery();
+  signatureCopyReset();
+  signatureSetTab(tab);
   signatureRenderPreview();
   document.getElementById("signatureDialog").showModal();
 }
@@ -11022,7 +11028,7 @@ function renderSavedSignaturesGallery() {
   const items = state.savedSignatures || [];
   document.getElementById("savedSignaturesGrid").innerHTML = items.length
     ? items.map(savedSignatureCardMarkup).join("")
-    : `<p class="meta">Nenhuma assinatura salva ainda. Use "Gerar com IA" em Extras.</p>`;
+    : `<p class="meta">Nenhum modelo salvo ainda. Carregue uma assinatura de uma imagem ou escreva com fonte e salve aqui.</p>`;
   savedSignatureSyncActions();
 }
 
@@ -11112,10 +11118,8 @@ async function savedSignatureAddToEditor() {
   try {
     await ensureSavedSignatureImageData(item);
     const blob = extrasBase64ToBlob(item.imageData, item.imageMime || "image/png");
-    await extrasLoadResultBlob(blob);
-    extrasShowPanel("editor");
-    extrasApplyZoomStyle();
-    document.getElementById("savedSignaturesDialog").close();
+    await signaturePlaceImageInEditor(blob);
+    document.getElementById("signatureDialog").close();
   } catch (error) {
     console.error("Falha ao adicionar assinatura ao editor:", error);
     showAppAlert(error.message || "Não foi possível adicionar a assinatura ao editor.", { type: "error" });
@@ -11138,7 +11142,7 @@ async function savedSignatureUseForGeneration() {
     if (extrasPreviewObjectUrl) URL.revokeObjectURL(extrasPreviewObjectUrl);
     extrasPreviewObjectUrl = URL.createObjectURL(blob);
     document.getElementById("extrasPreviewImage").src = extrasPreviewObjectUrl;
-    document.getElementById("savedSignaturesDialog").close();
+    document.getElementById("signatureDialog").close();
     extrasShowPanel("preview");
     document.getElementById("extrasPreviewActions").classList.add("hidden");
     document.getElementById("extrasHandwritingForm").classList.remove("hidden");
@@ -11151,23 +11155,661 @@ async function savedSignatureUseForGeneration() {
 }
 
 function savedSignatureAddNew() {
-  document.getElementById("savedSignaturesDialog").close();
-  extrasCancelPreview();
-  document.getElementById("extrasFileInput").click();
+  signatureSetTab("image");
+  document.getElementById("signatureCopyFileInput").click();
+}
+
+// Variacao gratis (no navegador): abre o modelo salvo na aba "Carregar modelo",
+// ja sem a limpeza (o PNG salvo ja e transparente), pra ajustar inclinacao,
+// rotacao, espessura, largura e cor - e salvar como um modelo novo.
+async function savedSignatureCreateVariation() {
+  const item = selectedSavedSignature();
+  if (!item) return;
+  try {
+    await ensureSavedSignatureImageData(item);
+    const blob = extrasBase64ToBlob(item.imageData, item.imageMime || "image/png");
+    signatureSetTab("image");
+    await signatureCopyLoadBlob(blob, { mode: "model", name: item.name });
+  } catch (error) {
+    console.error("Falha ao abrir variação da assinatura:", error);
+    showAppAlert(error.message || "Não foi possível abrir este modelo.", { type: "error" });
+  }
+}
+
+// ===================== Assinaturas: abas e "Carregar modelo" =====================
+// Uma janela so (#signatureDialog) com 3 abas: Meus modelos (saved_signatures),
+// Carregar modelo (copia limpa de uma assinatura feita em papel, ou variacao de um
+// modelo salvo) e Escrever com fonte. Tudo que e gerado pode ser salvo como modelo
+// (saved_signatures, source "digitized" - a coluna so aceita digitized|generated)
+// e baixado em PNG.
+function signatureSetTab(tab) {
+  const panels = { saved: "signatureTabSaved", image: "signatureTabImage", font: "signatureTabFont" };
+  if (!panels[tab]) tab = "saved";
+  document.querySelectorAll("#signatureDialog [data-signature-tab]").forEach((button) => {
+    const active = button.dataset.signatureTab === tab;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  Object.entries(panels).forEach(([key, id]) => document.getElementById(id).classList.toggle("hidden", key !== tab));
+  document.getElementById("signatureModelPickerPanel").classList.add("hidden");
+  if (tab === "font") signatureRenderPreview();
+}
+
+// Coloca uma assinatura (PNG transparente) no editor do Extras: por cima da foto
+// ja aberta, como objeto movel/redimensionavel (ex.: assinar um documento), ou,
+// sem foto aberta, como a propria imagem base.
+async function signaturePlaceImageInEditor(blob) {
+  const editorOpen = !document.getElementById("extrasEditorPanel").classList.contains("hidden");
+  if (editorOpen && extrasFabricCanvas && extrasState.originalImageData) {
+    const bitmap = await createImageBitmap(blob);
+    const element = document.createElement("canvas");
+    element.width = bitmap.width;
+    element.height = bitmap.height;
+    element.getContext("2d").drawImage(bitmap, 0, 0);
+    const base = document.getElementById("extrasCanvas");
+    extrasPushUndo();
+    const ImageClass = fabric.FabricImage || fabric.Image;
+    const image = new ImageClass(element);
+    const scale = Math.min(1, (base.width * 0.45) / element.width, (base.height * 0.45) / element.height);
+    image.set({
+      scaleX: scale,
+      scaleY: scale,
+      left: Math.max(0, (base.width - element.width * scale) / 2),
+      top: Math.max(0, (base.height - element.height * scale) / 2)
+    });
+    image.id = `obj-${extrasObjectSeq++}`;
+    extrasFabricCanvas.add(image);
+    image.setCoords();
+    extrasFabricCanvas.setActiveObject(image);
+    extrasFabricCanvas.requestRenderAll();
+    return;
+  }
+  await extrasLoadResultBlob(blob);
+  extrasShowPanel("editor");
+  extrasApplyZoomStyle();
+}
+
+// Miniatura que preserva traco fino: cada pixel da miniatura pega o pixel MAIS forte
+// (maior alfa) do bloco correspondente, em vez da media - na media, um traco de caneta
+// de 2px reduzido 5-6x some quase por completo (miniatura parecia vazia).
+function signatureStrokeThumbnail(canvas, maxDim) {
+  const scale = Math.min(1, maxDim / Math.max(canvas.width, canvas.height));
+  if (scale >= 1) return extrasGenerateThumbnail(canvas, maxDim);
+  const width = Math.max(1, Math.round(canvas.width * scale));
+  const height = Math.max(1, Math.round(canvas.height * scale));
+  const source = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+  const thumb = document.createElement("canvas");
+  thumb.width = width;
+  thumb.height = height;
+  const ctx = thumb.getContext("2d");
+  const out = ctx.createImageData(width, height);
+  for (let ty = 0; ty < height; ty++) {
+    const y0 = Math.floor(ty / scale);
+    const y1 = Math.min(canvas.height, Math.max(y0 + 1, Math.floor((ty + 1) / scale)));
+    for (let tx = 0; tx < width; tx++) {
+      const x0 = Math.floor(tx / scale);
+      const x1 = Math.min(canvas.width, Math.max(x0 + 1, Math.floor((tx + 1) / scale)));
+      let best = -1;
+      let bestAlpha = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * canvas.width + x) * 4;
+          if (source[i + 3] > bestAlpha) { bestAlpha = source[i + 3]; best = i; }
+        }
+      }
+      if (best < 0) continue;
+      const o = (ty * width + tx) * 4;
+      out.data[o] = source[best];
+      out.data[o + 1] = source[best + 1];
+      out.data[o + 2] = source[best + 2];
+      out.data[o + 3] = bestAlpha;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  const dataUrl = thumb.toDataURL("image/png");
+  return dataUrl.slice(dataUrl.indexOf(",") + 1);
+}
+
+function signatureSaveCanvasAsModel(canvas, name) {
+  const dataUrl = canvas.toDataURL("image/png");
+  const now = new Date().toISOString();
+  const item = {
+    id: crypto.randomUUID(),
+    name,
+    source: "digitized",
+    imageData: dataUrl.slice(dataUrl.indexOf(",") + 1),
+    imageMime: "image/png",
+    thumbnailData: signatureStrokeThumbnail(canvas, 240),
+    createdAt: now,
+    updatedAt: now
+  };
+  state.savedSignatures = state.savedSignatures || [];
+  state.savedSignatures.unshift(item);
+  return item;
+}
+
+async function signatureSaveAndShow(canvas, name, button) {
+  if (!name) return showAppAlert("Digite um nome para o modelo.", { type: "warning" });
+  button.disabled = true;
+  try {
+    const item = signatureSaveCanvasAsModel(canvas, name);
+    await window.persistStateNow();
+    savedSignatureSelectedId = item.id;
+    renderSavedSignaturesGallery();
+    signatureSetTab("saved");
+    showAppAlert(`Modelo "${name}" salvo em Meus modelos.`, { type: "success" });
+  } catch (error) {
+    console.error("Falha ao salvar modelo de assinatura:", error);
+    showAppAlert(error.message || "Não foi possível salvar o modelo.", { type: "error" });
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function signatureDownloadCanvas(canvas, name) {
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${name || "assinatura"}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }, "image/png");
+}
+
+// Salvar o que foi escrito com fonte como modelo (antes so dava pra exportar).
+function signatureFontSave() {
+  const preview = document.getElementById("signaturePreviewCanvas");
+  if (preview.width <= 1 || preview.height <= 1) return;
+  const nameInput = document.getElementById("signatureFontSaveName");
+  const name = nameInput.value.trim() || document.getElementById("signatureTextInput").value.trim();
+  const copy = document.createElement("canvas");
+  copy.width = preview.width;
+  copy.height = preview.height;
+  copy.getContext("2d").drawImage(preview, 0, 0);
+  signatureSaveAndShow(extrasTrimTransparentEdges(copy), name, document.getElementById("signatureFontSaveButton"))
+    .then(() => { nameInput.value = ""; });
+}
+
+// ---------- Carregar modelo: limpeza de assinatura feita em papel ----------
+const SIGNATURE_COPY_MAX_DIMENSION = 1600;
+const SIGNATURE_COPY_ERASE_HISTORY = 15;
+const SIGNATURE_COPY_DEFAULTS = { threshold: 50, dust: 15, thickness: 0, slant: 0, rotation: 0, width: 100 };
+let signatureCopy = null;
+let signatureCopyColor = "original";
+let signatureCopyEraserActive = false;
+let signatureCopyRenderQueued = false;
+
+// Media em janela deslizante (O(n) independente do raio) - o fundo do papel precisa
+// de um raio grande, e a versao O(n*raio) ficaria lenta demais no celular.
+function signatureSlidingMean(values, width, height, radius) {
+  const tmp = new Float32Array(values.length);
+  const out = new Float32Array(values.length);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    let sum = 0;
+    let count = 0;
+    for (let x = 0; x <= Math.min(radius, width - 1); x++) { sum += values[row + x]; count++; }
+    for (let x = 0; x < width; x++) {
+      tmp[row + x] = sum / count;
+      const add = x + radius + 1;
+      const remove = x - radius;
+      if (add < width) { sum += values[row + add]; count++; }
+      if (remove >= 0) { sum -= values[row + remove]; count--; }
+    }
+  }
+  for (let x = 0; x < width; x++) {
+    let sum = 0;
+    let count = 0;
+    for (let y = 0; y <= Math.min(radius, height - 1); y++) { sum += tmp[y * width + x]; count++; }
+    for (let y = 0; y < height; y++) {
+      out[y * width + x] = sum / count;
+      const add = y + radius + 1;
+      const remove = y - radius;
+      if (add < height) { sum += tmp[add * width + x]; count++; }
+      if (remove >= 0) { sum -= tmp[remove * width + x]; count--; }
+    }
+  }
+  return out;
+}
+
+// Maximo local (separavel): "apaga" o traco escuro e deixa so o papel, pra estimar
+// a cor do fundo em cada regiao da foto (sombra, luz desigual, papel amarelado).
+function signatureLocalMax(values, width, height, radius) {
+  const tmp = new Float32Array(values.length);
+  const out = new Float32Array(values.length);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      let max = 0;
+      for (let k = Math.max(0, x - radius), end = Math.min(width - 1, x + radius); k <= end; k++) {
+        if (values[row + k] > max) max = values[row + k];
+      }
+      tmp[row + x] = max;
+    }
+  }
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) {
+      let max = 0;
+      for (let k = Math.max(0, y - radius), end = Math.min(height - 1, y + radius); k <= end; k++) {
+        if (tmp[k * width + x] > max) max = tmp[k * width + x];
+      }
+      out[y * width + x] = max;
+    }
+  }
+  return out;
+}
+
+// Remove manchas pelo TAMANHO (grupos de pixels conectados menores que minArea), nao
+// por voto de vizinhos - o despeckle antigo (maioria 3x3) apagava traco fino de
+// caneta, que tem 1-2px de largura; um traco longo nunca e "pequeno", por mais fino.
+function signatureRemoveSmallComponents(alpha, width, height, minArea) {
+  if (minArea <= 1) return;
+  const total = width * height;
+  const visited = new Uint8Array(total);
+  const stack = new Int32Array(total);
+  const members = new Int32Array(total);
+  for (let start = 0; start < total; start++) {
+    if (visited[start] || alpha[start] < 40) continue;
+    let top = 0;
+    let count = 0;
+    stack[top++] = start;
+    visited[start] = 1;
+    while (top) {
+      const p = stack[--top];
+      members[count++] = p;
+      const x = p % width;
+      const y = (p - x) / width;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          const q = ny * width + nx;
+          if (!visited[q] && alpha[q] >= 40) {
+            visited[q] = 1;
+            stack[top++] = q;
+          }
+        }
+      }
+    }
+    if (count < minArea) for (let i = 0; i < count; i++) alpha[members[i]] = 0;
+  }
+  // Restos muito fracos que nao fazem parte de nenhum traco (halo de papel) somem.
+  for (let p = 0; p < total; p++) if (alpha[p] < 40 && !visited[p]) alpha[p] = 0;
+}
+
+// Limpeza adaptativa: compara cada pixel com o papel AO REDOR dele (nao com um unico
+// limiar da imagem toda), entao sombra de celular e luz desigual nao apagam o traco.
+function signatureCleanAlpha(data, width, height, threshold, dust) {
+  const total = width * height;
+  const luminance = new Float32Array(total);
+  const sourceAlpha = new Uint8ClampedArray(total);
+  let opaque = 0;
+  for (let p = 0, i = 0; p < total; p++, i += 4) {
+    sourceAlpha[p] = data[i + 3];
+    luminance[p] = sourceAlpha[p] < 128 ? 255 : 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    if (sourceAlpha[p] >= 128) opaque++;
+  }
+  const alpha = new Uint8ClampedArray(total);
+  if (opaque < total * 0.05) {
+    // Ja e um recorte transparente (sem papel pra comparar) - so tira a poeira.
+    alpha.set(sourceAlpha);
+  } else {
+    const longSide = Math.max(width, height);
+    const paperMax = signatureLocalMax(luminance, width, height, Math.max(3, Math.round(longSide / 160)));
+    const paper = signatureSlidingMean(paperMax, width, height, Math.max(6, Math.round(longSide / 50)));
+    // threshold 0..100: mais alto = aceita tracos mais claros (contraste menor).
+    const minContrast = 0.04 + (1 - threshold / 100) * 0.3;
+    const band = 0.06;
+    for (let p = 0; p < total; p++) {
+      const contrast = (paper[p] - luminance[p]) / Math.max(paper[p], 24);
+      const value = ((contrast - (minContrast - band / 2)) / band) * 255;
+      alpha[p] = Math.min(extrasClamp(Math.round(value), 0, 255), sourceAlpha[p]);
+    }
+  }
+  if (dust > 0) signatureRemoveSmallComponents(alpha, width, height, Math.round((dust / 100) ** 2 * total * 0.0015) + 2);
+  return alpha;
+}
+
+function signatureMorphology(alpha, width, height, steps) {
+  let current = alpha;
+  const grow = steps > 0;
+  for (let step = 0; step < Math.abs(steps); step++) {
+    const next = new Uint8ClampedArray(current.length);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let value = grow ? 0 : 255;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= height) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= width) continue;
+            const v = current[ny * width + nx];
+            if (grow ? v > value : v < value) value = v;
+          }
+        }
+        next[y * width + x] = value;
+      }
+    }
+    current = next;
+  }
+  return current;
+}
+
+function signatureCopyValue(id) {
+  return Number(document.getElementById(id).value);
+}
+
+function signatureCopyComputeAlpha() {
+  const { source } = signatureCopy;
+  const cleanEnabled = document.getElementById("signatureCopyCleanEnabled").checked;
+  const threshold = signatureCopyValue("signatureCopyThreshold");
+  const dust = signatureCopyValue("signatureCopyDust");
+  const key = `${cleanEnabled}|${threshold}|${dust}`;
+  if (signatureCopy.cleanKey === key) return signatureCopy.cleanAlpha;
+  const data = source.getContext("2d").getImageData(0, 0, source.width, source.height).data;
+  let alpha;
+  if (cleanEnabled) {
+    alpha = signatureCleanAlpha(data, source.width, source.height, threshold, dust);
+  } else {
+    alpha = new Uint8ClampedArray(source.width * source.height);
+    for (let p = 0; p < alpha.length; p++) alpha[p] = data[p * 4 + 3];
+  }
+  signatureCopy.cleanKey = key;
+  signatureCopy.cleanAlpha = alpha;
+  signatureCopy.sourceData = data;
+  return alpha;
+}
+
+// Etapa 1: limpeza + borracha + espessura + cor, no tamanho original (sem
+// transformacao) - e o que a borracha mostra, pra o toque cair no pixel certo.
+function signatureCopyStageCanvas() {
+  const { source, eraseMask } = signatureCopy;
+  const width = source.width;
+  const height = source.height;
+  let alpha = new Uint8ClampedArray(signatureCopyComputeAlpha());
+  for (let p = 0; p < alpha.length; p++) if (eraseMask[p]) alpha[p] = 0;
+  const thickness = signatureCopyValue("signatureCopyThickness");
+  if (thickness) alpha = signatureMorphology(alpha, width, height, thickness);
+  const data = signatureCopy.sourceData;
+  const out = new ImageData(width, height);
+  const fixedColor = signatureCopyColor === "original" ? null : hexToRgb(signatureCopyColor);
+  for (let p = 0, i = 0; p < alpha.length; p++, i += 4) {
+    out.data[i] = fixedColor ? fixedColor.r : data[i];
+    out.data[i + 1] = fixedColor ? fixedColor.g : data[i + 1];
+    out.data[i + 2] = fixedColor ? fixedColor.b : data[i + 2];
+    out.data[i + 3] = alpha[p];
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d").putImageData(out, 0, 0);
+  return canvas;
+}
+
+// Etapa 2: inclinacao, rotacao e largura, recortado justo no traco.
+function signatureCopyFinalCanvas() {
+  const stage = signatureCopyStageCanvas();
+  const slant = signatureCopyValue("signatureCopySlant");
+  const rotation = signatureCopyValue("signatureCopyRotation");
+  const widthScale = signatureCopyValue("signatureCopyWidth") / 100;
+  const matrix = new DOMMatrix().rotate(rotation).skewX(slant).scale(widthScale, 1);
+  const corners = [[0, 0], [stage.width, 0], [0, stage.height], [stage.width, stage.height]]
+    .map(([x, y]) => matrix.transformPoint(new DOMPoint(x, y)));
+  const minX = Math.min(...corners.map((pt) => pt.x));
+  const minY = Math.min(...corners.map((pt) => pt.y));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.ceil(Math.max(...corners.map((pt) => pt.x)) - minX));
+  canvas.height = Math.max(1, Math.ceil(Math.max(...corners.map((pt) => pt.y)) - minY));
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.setTransform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e - minX, matrix.f - minY);
+  ctx.drawImage(stage, 0, 0);
+  return extrasTrimTransparentEdges(canvas, 10, 0.04);
+}
+
+function hexToRgb(hex) {
+  const value = String(hex || "").replace("#", "");
+  const full = value.length === 3 ? value.split("").map((c) => c + c).join("") : value.padEnd(6, "0");
+  return { r: parseInt(full.slice(0, 2), 16), g: parseInt(full.slice(2, 4), 16), b: parseInt(full.slice(4, 6), 16) };
+}
+
+function signatureCopyRenderNow() {
+  signatureCopyRenderQueued = false;
+  if (!signatureCopy) return;
+  const result = signatureCopyEraserActive ? signatureCopyStageCanvas() : signatureCopyFinalCanvas();
+  const display = document.getElementById("signatureCopyCanvas");
+  display.width = result.width;
+  display.height = result.height;
+  const ctx = display.getContext("2d");
+  ctx.clearRect(0, 0, display.width, display.height);
+  ctx.drawImage(result, 0, 0);
+}
+
+function signatureCopyScheduleRender() {
+  if (signatureCopyRenderQueued) return;
+  signatureCopyRenderQueued = true;
+  requestAnimationFrame(signatureCopyRenderNow);
+}
+
+function signatureCopySetSliders(values) {
+  Object.entries({
+    signatureCopyThreshold: values.threshold,
+    signatureCopyDust: values.dust,
+    signatureCopyThickness: values.thickness,
+    signatureCopySlant: values.slant,
+    signatureCopyRotation: values.rotation,
+    signatureCopyWidth: values.width
+  }).forEach(([id, value]) => { if (value !== undefined) document.getElementById(id).value = value; });
+}
+
+function signatureCopySetColor(color) {
+  signatureCopyColor = color;
+  document.querySelectorAll("#signatureTabImage [data-signature-copy-color]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.signatureCopyColor === color);
+  });
+}
+
+function signatureCopySetEraser(active) {
+  signatureCopyEraserActive = Boolean(active && signatureCopy);
+  const button = document.getElementById("signatureCopyEraserButton");
+  button.classList.toggle("active", signatureCopyEraserActive);
+  button.setAttribute("aria-pressed", signatureCopyEraserActive ? "true" : "false");
+  button.textContent = signatureCopyEraserActive ? "Concluir borracha" : "Borracha (riscos e manchas)";
+  document.getElementById("signatureCopyEraserSizeGroup").classList.toggle("hidden", !signatureCopyEraserActive);
+  document.getElementById("signatureCopyEraserUndoButton").classList.toggle("hidden", !signatureCopyEraserActive || !signatureCopy?.eraseHistory.length);
+  document.getElementById("signatureCopyCanvas").classList.toggle("signature-copy-erasing", signatureCopyEraserActive);
+  signatureCopyScheduleRender();
+}
+
+function signatureCopyReset() {
+  signatureCopy = null;
+  signatureCopySetEraser(false);
+  document.getElementById("signatureCopyPick").classList.remove("hidden");
+  document.getElementById("signatureCopyWork").classList.add("hidden");
+  document.getElementById("signatureCopyFileInput").value = "";
+}
+
+async function signatureCopyLoadBlob(blob, { mode, name = "" }) {
+  const bitmap = await createImageBitmap(blob);
+  const scale = Math.min(1, SIGNATURE_COPY_MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+  const source = document.createElement("canvas");
+  source.width = Math.max(1, Math.round(bitmap.width * scale));
+  source.height = Math.max(1, Math.round(bitmap.height * scale));
+  source.getContext("2d").drawImage(bitmap, 0, 0, source.width, source.height);
+  signatureCopy = { source, mode, eraseMask: new Uint8Array(source.width * source.height), eraseHistory: [], cleanKey: null, cleanAlpha: null, sourceData: null };
+  signatureCopySetSliders(SIGNATURE_COPY_DEFAULTS);
+  signatureCopySetColor("original");
+  // Modelo salvo ja e transparente - comeca sem limpeza (variacao). Foto comeca limpando.
+  document.getElementById("signatureCopyCleanEnabled").checked = mode === "photo";
+  document.getElementById("signatureCopyCleanControls").classList.toggle("signature-copy-disabled", mode !== "photo");
+  document.getElementById("signatureCopyTitle").textContent = mode === "model"
+    ? `Variação de "${name}": ajuste a aparência e salve como um novo modelo.`
+    : "Ajuste a limpeza até sobrar só a assinatura. Use a borracha para riscos e manchas que ficarem.";
+  document.getElementById("signatureCopyName").value = mode === "model" ? `${name} (variação)` : "";
+  signatureCopySetEraser(false);
+  document.getElementById("signatureCopyPick").classList.add("hidden");
+  document.getElementById("signatureCopyWork").classList.remove("hidden");
+  signatureCopyScheduleRender();
+}
+
+async function signatureCopyHandleFile(file) {
+  if (!file) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return showAppAlert("Escolha uma imagem PNG, JPG ou WEBP.", { type: "warning" });
+  if (file.size > 10 * 1024 * 1024) return showAppAlert("Imagem muito grande. O limite é 10MB.", { type: "warning" });
+  try {
+    await signatureCopyLoadBlob(file, { mode: "photo" });
+  } catch (error) {
+    console.error("Falha ao abrir imagem da assinatura:", error);
+    showAppAlert("Não foi possível abrir esta imagem.", { type: "error" });
+  }
+}
+
+function signatureCopyRandomVariation() {
+  const random = (min, max) => min + Math.random() * (max - min);
+  signatureCopySetSliders({
+    slant: Math.round(random(-8, 8)),
+    rotation: Math.round(random(-4, 4)),
+    thickness: Math.round(random(-1, 1)),
+    width: Math.round(random(90, 110))
+  });
+  signatureCopyScheduleRender();
+}
+
+function signatureCopyErasePoint(event) {
+  const display = document.getElementById("signatureCopyCanvas");
+  const rect = display.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const ratio = display.width / rect.width;
+  const cx = (event.clientX - rect.left) * ratio;
+  const cy = (event.clientY - rect.top) * (display.height / rect.height);
+  const radius = (signatureCopyValue("signatureCopyEraserSize") / 2) * ratio;
+  const { width, height } = signatureCopy.source;
+  const mask = signatureCopy.eraseMask;
+  for (let y = Math.max(0, Math.floor(cy - radius)), endY = Math.min(height - 1, Math.ceil(cy + radius)); y <= endY; y++) {
+    for (let x = Math.max(0, Math.floor(cx - radius)), endX = Math.min(width - 1, Math.ceil(cx + radius)); x <= endX; x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= radius * radius) mask[y * width + x] = 1;
+    }
+  }
+  signatureCopyScheduleRender();
+}
+
+function initializeSignatureCopyTools() {
+  const dialog = document.getElementById("signatureDialog");
+  if (!dialog) return;
+  const fileInput = document.getElementById("signatureCopyFileInput");
+  fileInput.addEventListener("change", () => signatureCopyHandleFile(fileInput.files?.[0]));
+  ["signatureCopyThreshold", "signatureCopyDust", "signatureCopyThickness", "signatureCopySlant", "signatureCopyRotation", "signatureCopyWidth"]
+    .forEach((id) => document.getElementById(id).addEventListener("input", signatureCopyScheduleRender));
+  document.getElementById("signatureCopyCleanEnabled").addEventListener("change", (event) => {
+    document.getElementById("signatureCopyCleanControls").classList.toggle("signature-copy-disabled", !event.target.checked);
+    signatureCopyScheduleRender();
+  });
+  document.getElementById("signatureCopyColor").addEventListener("input", (event) => {
+    signatureCopySetColor(event.target.value);
+    signatureCopyScheduleRender();
+  });
+  document.getElementById("signatureCopySaveButton").addEventListener("click", () => {
+    if (!signatureCopy) return;
+    signatureSaveAndShow(signatureCopyFinalCanvas(), document.getElementById("signatureCopyName").value.trim(), document.getElementById("signatureCopySaveButton"));
+  });
+  document.getElementById("signatureFontSaveButton").addEventListener("click", signatureFontSave);
+
+  const display = document.getElementById("signatureCopyCanvas");
+  let erasing = false;
+  display.addEventListener("pointerdown", (event) => {
+    if (!signatureCopyEraserActive || !signatureCopy) return;
+    event.preventDefault();
+    signatureCopy.eraseHistory.push(new Uint8Array(signatureCopy.eraseMask));
+    if (signatureCopy.eraseHistory.length > SIGNATURE_COPY_ERASE_HISTORY) signatureCopy.eraseHistory.shift();
+    document.getElementById("signatureCopyEraserUndoButton").classList.remove("hidden");
+    erasing = true;
+    display.setPointerCapture(event.pointerId);
+    signatureCopyErasePoint(event);
+  });
+  display.addEventListener("pointermove", (event) => { if (erasing) signatureCopyErasePoint(event); });
+  const stop = () => { erasing = false; };
+  display.addEventListener("pointerup", stop);
+  display.addEventListener("pointercancel", stop);
+
+  dialog.addEventListener("click", (event) => {
+    const tabButton = event.target.closest("[data-signature-tab]");
+    if (tabButton) {
+      signatureSetTab(tabButton.dataset.signatureTab);
+      return;
+    }
+    if (event.target.closest("#signatureCopyPickButton") || event.target.closest("#signatureCopyChangeButton")) {
+      fileInput.click();
+      return;
+    }
+    const colorButton = event.target.closest("[data-signature-copy-color]");
+    if (colorButton) {
+      signatureCopySetColor(colorButton.dataset.signatureCopyColor);
+      signatureCopyScheduleRender();
+      return;
+    }
+    if (!signatureCopy) return;
+    if (event.target.closest("#signatureCopyEraserButton")) {
+      signatureCopySetEraser(!signatureCopyEraserActive);
+      return;
+    }
+    if (event.target.closest("#signatureCopyEraserUndoButton")) {
+      const previous = signatureCopy.eraseHistory.pop();
+      if (previous) signatureCopy.eraseMask = previous;
+      document.getElementById("signatureCopyEraserUndoButton").classList.toggle("hidden", !signatureCopy.eraseHistory.length);
+      signatureCopyScheduleRender();
+      return;
+    }
+    if (event.target.closest("#signatureCopyRandomButton")) {
+      signatureCopyRandomVariation();
+      return;
+    }
+    if (event.target.closest("#signatureCopyResetButton")) {
+      signatureCopySetSliders({ thickness: 0, slant: 0, rotation: 0, width: 100 });
+      signatureCopySetColor("original");
+      signatureCopyScheduleRender();
+      return;
+    }
+    if (event.target.closest("#signatureCopyDownloadButton")) {
+      signatureDownloadCanvas(signatureCopyFinalCanvas(), document.getElementById("signatureCopyName").value.trim());
+      return;
+    }
+    if (event.target.closest("#signatureCopyAddToEditorButton")) {
+      signatureCopyFinalCanvas().toBlob(async (blob) => {
+        if (!blob) return;
+        try {
+          await signaturePlaceImageInEditor(blob);
+          dialog.close();
+          showAppAlert("Assinatura adicionada ao editor.", { type: "success" });
+        } catch (error) {
+          console.error("Falha ao usar assinatura no editor:", error);
+          showAppAlert("Não foi possível adicionar a assinatura ao editor.", { type: "error" });
+        }
+      }, "image/png");
+    }
+  });
 }
 
 function openSavedSignaturesDialog() {
-  savedSignatureSelectedId = null;
-  renderSavedSignaturesGallery();
-  document.getElementById("savedSignaturesDialog").showModal();
+  openSignatureDialog("saved");
 }
 
 function initializeSavedSignaturesTools() {
-  const dialog = document.getElementById("savedSignaturesDialog");
+  const dialog = document.getElementById("signatureDialog");
   if (!dialog) return;
   dialog.addEventListener("click", (event) => {
     if (event.target.closest("#savedSignatureAddNewButton")) {
       savedSignatureAddNew();
+      return;
+    }
+    if (event.target.closest("#savedSignatureVariationButton")) {
+      savedSignatureCreateVariation();
       return;
     }
     const card = event.target.closest("[data-saved-signature]");
@@ -11525,7 +12167,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=283").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=284").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
@@ -11533,6 +12175,7 @@ initializeExtrasTools();
 initializeReportsTools();
 initializeSignatureTools();
 initializeSavedSignaturesTools();
+initializeSignatureCopyTools();
 render();
 window.addEventListener("app-authenticated", (event) => {
   const user = event.detail?.user;
