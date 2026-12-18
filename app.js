@@ -169,9 +169,26 @@ function applyTheme() {
   });
 }
 
+// Copia local do estado (so um cache - a fonte de verdade e o Supabase). O historico
+// cresceu alem do limite do localStorage (~5 milhoes de caracteres por site); antes, o
+// estouro lancava excecao e derrubava o carregamento e ate o salvamento no banco
+// (saveState grava o cache ANTES de mandar pro Supabase). Agora o cache nunca trava:
+// se nao couber, apaga a copia antiga (pra nao reabrir com dados velhos) e segue.
+function writeLocalStateCache() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (error) {
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    if (!writeLocalStateCache.warned) {
+      writeLocalStateCache.warned = true;
+      console.warn("Cache local do estado nao coube no navegador; seguindo so com o banco.", error?.message);
+    }
+  }
+}
+
 function saveState() {
   localStateRevision += 1;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  writeLocalStateCache();
   render();
   if (remoteReady && window.dataStore) {
     window.dataStore.scheduleSave(state, (error) => {
@@ -184,7 +201,7 @@ function saveState() {
 
 async function persistStateNow() {
   localStateRevision += 1;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  writeLocalStateCache();
   render();
   if (remoteReady && window.dataStore) {
     await (window.dataStore.saveNow?.(state) || window.dataStore.upsertState(state));
@@ -223,7 +240,7 @@ async function initializeRemoteState(force = false) {
 
     if (hasRemoteData) {
       state = remoteState;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      writeLocalStateCache();
     } else {
       await window.dataStore.upsertState(state);
     }
@@ -231,7 +248,7 @@ async function initializeRemoteState(force = false) {
 
     const rolloversMigrated = normalizeBillingRollovers();
     updateBillingStatuses();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    writeLocalStateCache();
     remoteReady = true;
     lastRemoteRefreshAt = Date.now();
     initializeRealtimeSync();
@@ -280,7 +297,7 @@ async function refreshRemoteState(force = false, silent = false) {
     ) return false;
     notifyNewClientRequests(remoteState);
     state = remoteState;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    writeLocalStateCache();
     applyRemotePeriodSettings(state);
     lastRemoteRefreshAt = Date.now();
     render();
@@ -5552,7 +5569,7 @@ document.addEventListener("click", async (event) => {
           if (item.billingId === billing.id) item.billingId = null;
         });
         state.billings = state.billings.filter((item) => item.id !== billing.id);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        writeLocalStateCache();
         if (remoteReady && window.dataStore) await window.dataStore.upsertState(state);
         render();
         showAppAlert("Cobrança excluída. Os lançamentos foram liberados para um novo fechamento.", { type: "success" });
@@ -5588,7 +5605,7 @@ document.addEventListener("click", async (event) => {
         }
         const targetIds = new Set(targetBillings.map((item) => item.id));
         state.billings = state.billings.filter((item) => !targetIds.has(item.id));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        writeLocalStateCache();
         if (remoteReady && window.dataStore) await window.dataStore.upsertState(state);
         render();
         showAppAlert(`${targetBillings.length} cobrança(s) excluída(s).`, { type: "success" });
@@ -12167,7 +12184,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=284").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=285").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
