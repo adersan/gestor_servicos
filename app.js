@@ -2909,6 +2909,20 @@ function setServiceCatalogError(message = "") {
   error.classList.toggle("hidden", !invalid);
 }
 
+// Servicos de fornecedor vinculados ao servico do catalogo: entram sozinhos so em lancamento NOVO
+// (inclui Importar pedido). Editar lancamento existente nunca puxa vinculo, pra nao duplicar fornecedor.
+// So reaplica quando o servico escolhido muda, pra nao trazer de volta um item que o usuario tirou a mao.
+let serviceLinkedCatalogId = "";
+function applyServiceCatalogSupplierLinks() {
+  const form = document.getElementById("serviceForm");
+  if (form.elements.entryId.value) return;
+  const catalogId = form.elements.catalogId.value;
+  if (catalogId === serviceLinkedCatalogId) return;
+  serviceLinkedCatalogId = catalogId;
+  const catalogItem = state.catalog.find((item) => item.id === catalogId);
+  window.supplierModule?.applyCatalogSupplierLinks(catalogItem?.supplierServiceIds || []);
+}
+
 function syncServiceCatalogSelection() {
   const form = document.getElementById("serviceForm");
   const previousCatalogId = form.elements.catalogId.value;
@@ -2921,6 +2935,7 @@ function syncServiceCatalogSelection() {
   form.elements.catalogId.value = catalogItem?.id || "";
   if (catalogItem) setServiceCatalogError();
   if (form.elements.catalogId.value !== previousCatalogId) updateSuggestedPrice();
+  applyServiceCatalogSupplierLinks();
 }
 
 function resolveServiceCatalogSearchOnEnter() {
@@ -3223,11 +3238,18 @@ function renderCatalogWizardSummary() {
   const target = document.getElementById("catalogWizardSummary");
   if (!target) return;
   const priceRows = [...form.querySelectorAll("[data-price-table]")]
-    .map((input) => [input.dataset.priceTable, money(Number(input.value || 0))]);
+    .map((input) => [input.dataset.priceTable, money.format(Number(input.value || 0))]);
   const rows = [
     ["Código", form.elements.code.value.trim() || "-"],
     ["Nome do serviço", form.elements.name.value.trim() || "-"],
-    ...priceRows
+    ...priceRows,
+    ["Fornecedor vinculado", catalogSupplierLinkIds.length
+      ? catalogSupplierLinkIds.map((id) => {
+        const service = (state.supplierServices || []).find((item) => item.id === id);
+        const supplier = service ? (state.suppliers || []).find((item) => item.id === service.supplierId) : null;
+        return service ? `${service.name} (${supplier?.name || "Fornecedor"})` : "Serviço removido";
+      }).join(", ")
+      : "Nenhum"]
   ];
   target.innerHTML = rows
     .map(([label, value]) => `<div class="wizard-summary-row"><span class="wizard-summary-label">${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`)
@@ -3240,7 +3262,7 @@ const catalogWizard = createDialogWizard({
   navId: "catalogWizardNav",
   progressFillId: "catalogWizardProgressFill",
   progressLabelId: "catalogWizardProgressLabel",
-  stepCount: 4,
+  stepCount: 5,
   lastStepLabel: "Salvar serviço",
   onReachLastStep: renderCatalogWizardSummary,
   validateStep: (step, form) => {
@@ -3269,6 +3291,7 @@ const catalogWizard = createDialogWizard({
         return false;
       }
     }
+    if (step === 4 && !addCatalogSupplierLink({ silentWhenEmpty: true })) return false;
     return true;
   }
 });
@@ -3285,6 +3308,9 @@ function openCatalogForm(item = null) {
   form.elements.code.value = item ? (item.code || "") : nextCatalogCode();
   form.elements.name.value = item?.name || "";
   renderCatalogPriceFields(item);
+  catalogSupplierLinkIds = [...(item?.supplierServiceIds || [])];
+  renderCatalogSupplierServiceOptions();
+  renderCatalogSupplierLinks();
   document.getElementById("catalogDialogTitle").textContent = item ? "Editar serviço" : "Novo serviço";
   catalogWizard.activate(window.matchMedia("(max-width: 1024px)").matches);
   document.getElementById("catalogDialog").showModal();
@@ -3294,6 +3320,102 @@ function openCatalogForm(item = null) {
       form.elements.code.select();
     }, 0);
   }
+}
+
+// ---- Servicos de fornecedor vinculados ao servico do catalogo (dialog "Novo/Editar servico") ----
+let catalogSupplierLinkIds = [];
+
+function catalogLinkSupplierLabel(supplier) {
+  return supplier ? `${supplier.name}${supplier.isDefault ? " (padrão)" : ""}` : "";
+}
+
+function catalogLinkServiceLabel(service) {
+  if (!service) return "";
+  const name = service.code ? `${service.code} - ${service.name}` : service.name;
+  return `${name} · ${money.format(Number(service.cost || 0))}`;
+}
+
+function catalogLinkSupplier(form = document.getElementById("catalogForm")) {
+  const search = searchableText(form.elements.linkSupplierSearch.value);
+  if (!search) return null;
+  const suppliers = state.suppliers || [];
+  const exact = suppliers.find((item) =>
+    searchableText(catalogLinkSupplierLabel(item)) === search || searchableText(item.name) === search);
+  if (exact) return exact;
+  const partial = suppliers.filter((item) => searchableText(item.name).includes(search));
+  return partial.length === 1 ? partial[0] : null;
+}
+
+function catalogLinkService(supplier, form = document.getElementById("catalogForm")) {
+  const search = searchableText(form.elements.linkSupplierServiceSearch.value);
+  if (!supplier || !search) return null;
+  const services = (state.supplierServices || []).filter((item) => item.supplierId === supplier.id && item.active !== false);
+  const exact = services.find((item) =>
+    searchableText(catalogLinkServiceLabel(item)) === search
+    || searchableText(item.name) === search
+    || (item.code && searchableText(item.code) === search));
+  if (exact) return exact;
+  const partial = services.filter((item) => searchableText(catalogLinkServiceLabel(item)).includes(search));
+  return partial.length === 1 ? partial[0] : null;
+}
+
+function renderCatalogSupplierServiceOptions() {
+  const supplier = catalogLinkSupplier();
+  document.getElementById("catalogSupplierServiceOptions").innerHTML = (state.supplierServices || [])
+    .filter((item) => supplier && item.supplierId === supplier.id && item.active !== false)
+    .sort((a, b) => (Number(a.code) || Infinity) - (Number(b.code) || Infinity) || a.name.localeCompare(b.name, "pt-BR"))
+    .map((item) => `<option value="${escapeHtml(catalogLinkServiceLabel(item))}"></option>`)
+    .join("");
+}
+
+function renderCatalogSupplierLinks() {
+  const list = document.getElementById("catalogSupplierLinkList");
+  list.innerHTML = catalogSupplierLinkIds.map((supplierServiceId, index) => {
+    const service = (state.supplierServices || []).find((item) => item.id === supplierServiceId);
+    const supplier = service ? (state.suppliers || []).find((item) => item.id === service.supplierId) : null;
+    const name = service ? (service.code ? `${service.code} - ${service.name}` : service.name) : "Serviço removido do fornecedor";
+    return `<div class="client-supplier-service-item">
+      <span>${escapeHtml(name)}<small>${escapeHtml(supplier?.name || "Fornecedor")}</small></span>
+      <strong>${service ? money.format(Number(service.cost || 0)) : "-"}</strong>
+      <button type="button" data-remove-catalog-supplier-link="${index}" aria-label="Remover ${escapeHtml(name)}">×</button>
+    </div>`;
+  }).join("");
+}
+
+// Devolve true se vinculou (ou se nao havia nada digitado no servico); false se o que foi digitado nao e valido.
+function addCatalogSupplierLink({ silentWhenEmpty = false } = {}) {
+  const form = document.getElementById("catalogForm");
+  const serviceText = form.elements.linkSupplierServiceSearch.value.trim();
+  if (!serviceText) {
+    if (!silentWhenEmpty) {
+      showAppAlert("Escolha o serviço do fornecedor para vincular.", { type: "warning" });
+      form.elements.linkSupplierServiceSearch.focus();
+    }
+    return silentWhenEmpty;
+  }
+  const supplier = catalogLinkSupplier(form);
+  if (!supplier) {
+    showAppAlert("Selecione um fornecedor válido da lista.", { type: "warning" });
+    form.elements.linkSupplierSearch.focus();
+    return false;
+  }
+  const service = catalogLinkService(supplier, form);
+  if (!service) {
+    showAppAlert("Nenhum serviço deste fornecedor encontrado com esse código ou nome.", { type: "warning" });
+    form.elements.linkSupplierServiceSearch.focus();
+    return false;
+  }
+  if (catalogSupplierLinkIds.includes(service.id)) {
+    // Ja esta na lista: so limpa o campo (nao bloqueia Continuar/Salvar por causa de um repetido).
+    if (!silentWhenEmpty) showAppAlert("Este serviço do fornecedor já está vinculado.", { type: "warning" });
+    form.elements.linkSupplierServiceSearch.value = "";
+    return true;
+  }
+  catalogSupplierLinkIds.push(service.id);
+  renderCatalogSupplierLinks();
+  form.elements.linkSupplierServiceSearch.value = "";
+  form.elements.linkSupplierServiceSearch.focus();
+  return true;
 }
 
 function cancellationGroup(entry) {
@@ -3441,6 +3563,8 @@ function openEntryForm(item = null, preferredClientId = "", request = null) {
       }))
     : [];
   window.supplierModule?.resetClientEntryOptions(Boolean(item?.isSecondary), existingSupplierLinks);
+  serviceLinkedCatalogId = "";
+  applyServiceCatalogSupplierLinks();
   document.getElementById("serviceDialogTitle").textContent = item ? "Editar lançamento" : request ? "Importar pedido" : "Novo lançamento";
   document.getElementById("suggestedPrice").textContent = item
     ? "O valor pode ser alterado somente neste lançamento."
@@ -3808,6 +3932,7 @@ document.getElementById("serviceDialog").addEventListener("click", async (event)
       form.elements.catalogId.value = itemId;
       setServiceCatalogError();
       if (itemId !== previousCatalogId) updateSuggestedPrice();
+      applyServiceCatalogSupplierLinks();
       renderServiceCatalogPicker();
     } else if (key === "additionalCatalog") {
       const existingAdditional = additionalServiceValues.find((service) => service.catalogId === itemId);
@@ -5793,6 +5918,43 @@ document.getElementById("priceTableForm").addEventListener("submit", (event) => 
   showAppAlert(originalName ? "Tabela atualizada com sucesso." : "Tabela cadastrada com sucesso.", { type: "success" });
 });
 
+(() => {
+  const catalogForm = document.getElementById("catalogForm");
+  const refreshServiceOptions = () => renderCatalogSupplierServiceOptions();
+  catalogForm.elements.linkSupplierSearch.addEventListener("input", refreshServiceOptions);
+  catalogForm.elements.linkSupplierSearch.addEventListener("change", refreshServiceOptions);
+  document.getElementById("addCatalogSupplierLinkButton").addEventListener("click", () => addCatalogSupplierLink());
+  document.getElementById("catalogSupplierLinkList").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-catalog-supplier-link]");
+    if (!button) return;
+    catalogSupplierLinkIds.splice(Number(button.dataset.removeCatalogSupplierLink), 1);
+    renderCatalogSupplierLinks();
+  });
+  // Captura: roda antes do Enter do wizard e do Enter global dos dialogs.
+  // Fornecedor + Enter -> vai pro servico. Servico com texto + Enter -> vincula e limpa pra o proximo.
+  // Campo vazio + Enter -> segue o fluxo normal (proximo campo / etapa / salvar).
+  catalogForm.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey) return;
+    const name = event.target.name;
+    if (name !== "linkSupplierSearch" && name !== "linkSupplierServiceSearch") return;
+    if (!event.target.value.trim()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (name === "linkSupplierSearch") {
+      const supplier = catalogLinkSupplier(catalogForm);
+      if (!supplier) {
+        showAppAlert("Nenhum fornecedor encontrado com esse nome.", { type: "warning" });
+        return;
+      }
+      event.target.value = catalogLinkSupplierLabel(supplier);
+      renderCatalogSupplierServiceOptions();
+      catalogForm.elements.linkSupplierServiceSearch.focus();
+    } else {
+      addCatalogSupplierLink();
+    }
+  }, true);
+})();
+
 document.getElementById("catalogForm").addEventListener("submit", (event) => {
   if (event.submitter?.value === "cancel") return;
   event.preventDefault();
@@ -5803,12 +5965,15 @@ document.getElementById("catalogForm").addEventListener("submit", (event) => {
     showAppAlert("Este código já está sendo usado por outro serviço.", { type: "warning" });
     return;
   }
+  // Servico do fornecedor digitado sem apertar "+" entra no vinculo ao salvar; se for invalido, nao salva.
+  if (!addCatalogSupplierLink({ silentWhenEmpty: true })) return;
   const item = {
     id: data.get("catalogId") || crypto.randomUUID(),
     code,
     name: data.get("name"),
     prices: Object.fromEntries([...event.currentTarget.querySelectorAll("[data-price-table]")]
-      .map((input) => [input.dataset.priceTable, Number(input.value)]))
+      .map((input) => [input.dataset.priceTable, Number(input.value)])),
+    supplierServiceIds: [...catalogSupplierLinkIds]
   };
   const existingIndex = state.catalog.findIndex((catalogItem) => catalogItem.id === item.id);
   const isNewCatalogItem = existingIndex < 0;
@@ -12197,7 +12362,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=286").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=287").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

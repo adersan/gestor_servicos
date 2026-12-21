@@ -209,7 +209,8 @@
         id: service.id,
         code: service.code || "",
         name: service.name,
-        prices: pricesByService[service.id] || {}
+        prices: pricesByService[service.id] || {},
+        supplierServiceIds: Array.isArray(service.supplier_service_ids) ? service.supplier_service_ids : []
       })),
       services: entriesResult.data.map((entry) => ({
         id: entry.id,
@@ -515,6 +516,7 @@
             id: service.id,
             code: service.code || null,
             name: service.name,
+            supplier_service_ids: Array.isArray(service.supplierServiceIds) ? service.supplierServiceIds : [],
             active: true
           }))
         );

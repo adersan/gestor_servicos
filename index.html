@@ -12,7 +12,7 @@
       if (savedTheme && savedTheme !== "verde") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=173">
+  <link rel="stylesheet" href="styles.css?v=174">
 </head>
 <body class="auth-loading">
   <section id="authScreen" class="auth-screen" aria-live="polite">
@@ -1820,6 +1820,24 @@
         <div id="catalogPriceFields" class="price-fields"></div>
       </div>
       <div class="wizard-step" data-step="4">
+        <h3 class="wizard-step-title wizard-only hidden">Serviços de fornecedor vinculados</h3>
+        <section class="supplier-service-section catalog-supplier-links">
+          <strong class="catalog-supplier-links-title wizard-hide-native">Serviços de fornecedor vinculados</strong>
+          <span class="field-hint">Opcional. Ao lançar este serviço, os itens abaixo já entram na parte de fornecedor do lançamento.</span>
+          <label>Fornecedor
+            <input name="linkSupplierSearch" type="search" list="supplierOptions" autocomplete="off" placeholder="Digite o nome do fornecedor">
+          </label>
+          <label>Serviço do fornecedor
+            <span class="supplier-service-entry-row">
+              <input name="linkSupplierServiceSearch" type="search" list="catalogSupplierServiceOptions" autocomplete="off" placeholder="Digite o código ou nome">
+              <button id="addCatalogSupplierLinkButton" class="secondary" type="button" aria-label="Vincular serviço do fornecedor">+</button>
+            </span>
+          </label>
+          <datalist id="catalogSupplierServiceOptions"></datalist>
+          <div id="catalogSupplierLinkList" class="client-supplier-service-list"></div>
+        </section>
+      </div>
+      <div class="wizard-step" data-step="5">
         <h3 class="wizard-step-title wizard-only hidden">Confirmação</h3>
         <div id="catalogWizardSummary" class="wizard-summary wizard-only hidden"></div>
       </div>
@@ -2875,9 +2893,9 @@
   <script src="https://cdn.jsdelivr.net/npm/fabric@6.6.0/dist/index.min.js"></script>
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
-  <script src="data.js?v=60"></script>
-  <script src="app.js?v=256"></script>
-  <script src="supplier.js?v=72"></script>
+  <script src="data.js?v=61"></script>
+  <script src="app.js?v=257"></script>
+  <script src="supplier.js?v=73"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=10">
   <script src="react/dashboard.js?v=10"></script>
   <link rel="stylesheet" href="react/payments.css?v=3">

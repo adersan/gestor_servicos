@@ -976,6 +976,36 @@
     return clientSupplierServiceValues.map((item) => ({ ...item }));
   }
 
+  // Preenche a parte de fornecedor do lancamento com os servicos vinculados ao servico do catalogo.
+  // Troca de servico: sai so o que veio do vinculo anterior (fromCatalog); o que foi adicionado a mao fica.
+  // Itens vindos do vinculo nao passam pelo aviso de "outro servico do mesmo fornecedor" - o vinculo ja define isso.
+  function applyCatalogSupplierLinks(supplierServiceIds = []) {
+    const form = byId("serviceForm");
+    const checkbox = form.elements.hasSupplierService;
+    if (checkbox.disabled) return;
+    const hadCatalogItems = clientSupplierServiceValues.some((item) => item.fromCatalog);
+    clientSupplierServiceValues = clientSupplierServiceValues.filter((item) => !item.fromCatalog);
+    supplierServiceIds.forEach((supplierServiceId) => {
+      const service = supplierServiceById(supplierServiceId);
+      if (!service || service.active === false || !supplierById(service.supplierId)) return;
+      if (clientSupplierServiceValues.some((item) => item.supplierServiceId === service.id)) return;
+      clientSupplierServiceValues.push({
+        supplierId: service.supplierId,
+        supplierServiceId: service.id,
+        amount: Number(service.cost || 0),
+        fromCatalog: true
+      });
+    });
+    if (clientSupplierServiceValues.length) {
+      checkbox.checked = true;
+      toggleClientSupplierServiceSection(false);
+    } else if (hadCatalogItems) {
+      checkbox.checked = false;
+      toggleClientSupplierServiceSection(true);
+    }
+    renderClientSupplierServices();
+  }
+
   function toggleClientSupplierServiceSection(hidden) {
     byId("clientSupplierServiceSection")?.classList.toggle("hidden", hidden);
     byId("clientSupplierServiceItemsSection")?.classList.toggle("hidden", hidden);
@@ -2381,6 +2411,7 @@
     resolveClientSupplierServiceSearchOnEnter,
     hasClientSupplierServices,
     currentClientSupplierServiceSelections,
+    applyCatalogSupplierLinks,
     pickerSuppliers,
     pickerServicesForSupplier,
     removeClientSupplierServiceById,

@@ -359,6 +359,7 @@ main { max-width: 1180px; margin: auto; padding: 28px 20px 64px; }
 .dialog-heading-actions { display: flex; align-items: center; gap: 8px; }
 .import-hint { display: grid; gap: 3px; margin-bottom: 12px; padding: 12px; border: 1px solid #bdd8ef; border-radius: 12px; color: #155f9f; background: #eef7ff; }
 .import-hint span, .import-hint small { color: #3b617d; }
+.import-hint.hidden { display: none; }
 .receivable-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-bottom: 28px; }
 .receivable-card { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .receivable-overdue { border-color: #dca59f; box-shadow: inset 4px 0 0 var(--danger); }
@@ -747,6 +748,8 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 750; }
 .supplier-service-toggle input { width: auto; }
 .supplier-service-section { display: grid; gap: 12px; padding: 14px; border: 1px solid #b9d9ca; border-radius: 12px; background: #f2faf6; }
 .supplier-service-section.hidden { display: none; }
+.catalog-supplier-links-title { font-size: 14px; color: var(--ink); }
+.catalog-supplier-links .field-hint { margin-top: -6px; }
 .supplier-service-entry-row { display: grid; grid-template-columns: 1fr 48px; gap: 8px; }
 .supplier-service-entry-row button { min-height: 46px; padding: 8px; font-size: 22px; }
 .client-supplier-service-list { display: grid; gap: 7px; }

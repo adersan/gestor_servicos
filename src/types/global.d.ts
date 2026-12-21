@@ -199,6 +199,8 @@ export interface CatalogItem {
   code?: string;
   name: string;
   prices: Record<string, number>;
+  /** Servicos de fornecedor (supplier_services.id) que entram sozinhos ao lancar este servico. */
+  supplierServiceIds?: string[];
 }
 
 export interface SystemSettings {

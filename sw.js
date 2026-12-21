@@ -1,4 +1,4 @@
-const CACHE = "gestor-servicos-v330";
+const CACHE = "gestor-servicos-v331";
 const ASSETS = [
   "./",
   "index.html",
@@ -6,15 +6,15 @@ const ASSETS = [
   "logo.svg",
   "icon-192.png",
   "icon-512.png",
-  "styles.css?v=173",
+  "styles.css?v=174",
   "fonts/PlexSans-Variable.woff2",
   "fonts/PlexMono-Medium.woff2",
   "cliente.css?v=25",
   "config.js?v=31",
   "auth.js?v=30",
-  "data.js?v=60",
-  "app.js?v=256",
-  "supplier.js?v=72",
+  "data.js?v=61",
+  "app.js?v=257",
+  "supplier.js?v=73",
   "react/dashboard.js?v=10",
   "react/dashboard.css?v=10",
   "react/payments.js?v=3",
