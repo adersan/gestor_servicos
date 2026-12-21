@@ -1493,8 +1493,18 @@ function paymentsReceivedFor(range) {
   return state.payments.filter((item) => inPeriod(item.date, range));
 }
 
+// Cobranca conta no periodo em que foi GERADA (createdAt), nao no fim do periodo que ela cobre:
+// uma cobranca de 13-19/12 gerada em 18/12 nao e um "fechamento" da semana de 19-25/12.
+function billingGeneratedDate(billing) {
+  if (billing.createdAt) {
+    const created = new Date(billing.createdAt);
+    if (!Number.isNaN(created.getTime())) return localDateKey(created);
+  }
+  return billing.endDate;
+}
+
 function billingsFor(range) {
-  return state.billings.filter((item) => item.status !== "Cancelada" && inPeriod(item.endDate, range));
+  return state.billings.filter((item) => item.status !== "Cancelada" && inPeriod(billingGeneratedDate(item), range));
 }
 
 function supplierEntriesFor(range) {
@@ -1526,7 +1536,10 @@ function financeMetrics(range) {
     servicesTotal,
     paymentTotal,
     appliedPaymentTotal,
-    balance: servicesTotal - appliedPaymentTotal,
+    // Saldo do periodo = servicos lancados no periodo - pagamentos recebidos no periodo (pela data do pagamento),
+    // os mesmos numeros dos cards "Servicos lancados" e "Pagamentos". Antes descontava pagamentos de cobrancas
+    // cujo fim caia no periodo, trazendo recebimentos de semanas anteriores (ex.: -R$ 20.710 em 19-25/12).
+    balance: servicesTotal - paymentTotal,
     billings: billingsFor(range)
   };
 }
@@ -12184,7 +12197,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=285").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=286").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
