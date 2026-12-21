@@ -1163,6 +1163,28 @@
     resolve?.();
   }
 
+  // Referencia trocada num lancamento do fornecedor que veio de um lancamento do cliente:
+  // leva a troca para o lancamento do cliente, os complementares dele e os demais servicos
+  // de fornecedor do mesmo lancamento (o caminho inverso ja existe no submit do serviceForm).
+  function propagateClientEntryReference(clientServiceEntryId, item, now) {
+    item.reference = item.reference.toUpperCase();
+    const primary = state.services.find((service) => service.id === clientServiceEntryId);
+    if (primary) {
+      state.services
+        .filter((service) => service.id === primary.id || (service.isSecondary && service.primaryEntryId === primary.id))
+        .forEach((service) => {
+          service.reference = item.reference;
+          service.updatedAt = now;
+        });
+    }
+    state.supplierEntries
+      .filter((entry) => entry.clientServiceEntryId === clientServiceEntryId && entry.id !== item.id)
+      .forEach((entry) => {
+        entry.reference = item.reference;
+        entry.updatedAt = now;
+      });
+  }
+
   function openSupplierEntry(item) {
     const form = byId("supplierEntryForm");
     form.reset();
@@ -1810,6 +1832,9 @@
     const now = new Date().toISOString();
     const status = data.get("status");
     const item = { id: data.get("id") || crypto.randomUUID(), supplierId: data.get("supplierId"), supplierServiceId: data.get("supplierServiceId"), clientId: data.get("clientId") || null, clientServiceEntryId: data.get("clientServiceEntryId") || null, payableId: existing?.payableId || null, date: data.get("date"), description: service?.name || "", reference: data.get("reference").trim(), amount: Number(data.get("amount")), status, source: existing?.source || (data.get("clientId") ? "Cliente" : "Direto"), notes: data.get("notes").trim(), lastChangedBy: "Administrador", doneAt: ["Feito", "Entregue"].includes(status) ? existing?.doneAt || now : null, deliveredAt: status === "Entregue" ? existing?.deliveredAt || now : null, createdAt: existing?.createdAt || now, updatedAt: now };
+    if (existing && item.clientServiceEntryId && item.reference !== (existing.reference || "")) {
+      propagateClientEntryReference(item.clientServiceEntryId, item, now);
+    }
     const index = state.supplierEntries.findIndex((entry) => entry.id === item.id);
     const isNewSupplierEntry = index < 0;
     if (index >= 0) state.supplierEntries[index] = item; else state.supplierEntries.push(item);

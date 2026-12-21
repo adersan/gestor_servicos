@@ -3572,6 +3572,7 @@ function openEntryForm(item = null, preferredClientId = "", request = null) {
   renderReferenceList();
   renderAdditionalServiceList();
   document.querySelectorAll("#serviceDialog .edit-hide-native").forEach((el) => el.classList.toggle("hidden", Boolean(item)));
+  document.getElementById("referenceEditHint").classList.toggle("hidden", !item);
   setServiceWizardMode(window.matchMedia("(max-width: 1024px)").matches);
   document.getElementById("serviceDialog").showModal();
   if (!serviceWizardModeActive()) setTimeout(() => form.elements.clientSearch.focus(), 0);
@@ -6085,7 +6086,12 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
       : crypto.randomUUID();
     serviceDefinitions.forEach((service, serviceIndex) => {
       const isPrimary = serviceIndex === 0;
+      // Ao editar, parte do registro atual para nao perder campos que o formulario nao mostra
+      // (vinculo com a cobranca, observacao, dados de cancelamento) - antes a edicao remontava
+      // o lancamento do zero e tirava o servico da cobranca sem aviso.
+      const preserved = isPrimary && existingEntry && referenceIndex === 0 ? existingEntry : {};
       const entry = {
+        ...preserved,
         id: isPrimary ? primaryEntryId : crypto.randomUUID(),
         clientId: data.get("clientId"),
         catalogId: service.catalogId,
@@ -12362,7 +12368,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=287").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=288").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
