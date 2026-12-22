@@ -3197,7 +3197,19 @@ function setClientDialogTab(tabName = "main") {
   });
 }
 
+// Cadastro de cliente em React (src/adminDialogs): ligado por padrao para todos desde 2026-12-22,
+// com as mesmas abas Principal/Cadastro; ?newCadastroCliente=0 volta a este dialogo naquele
+// aparelho. Sem o pacote React, cai aqui tambem.
+function reactClientFormEnabled() {
+  return localStorage.getItem("gestor-servicos-react-cadastro-cliente") !== "0"
+    && typeof window.openReactClientForm === "function";
+}
+
 function openClientForm(client = null) {
+  if (reactClientFormEnabled()) {
+    window.openReactClientForm(client);
+    return;
+  }
   const form = document.getElementById("clientForm");
   form.reset();
   form.elements.clientId.value = client?.id || "";
@@ -5913,36 +5925,50 @@ document.querySelector('#clientForm input[name="document"]').addEventListener("i
   event.target.value = formatCpfCnpjInput(event.target.value);
 });
 
-document.getElementById("clientForm").addEventListener("submit", (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  const client = {
-    id: data.get("clientId") || crypto.randomUUID(),
-    name: data.get("name").trim(),
-    phone: data.get("phone").trim(),
-    document: data.get("document").trim(),
-    email: data.get("email").trim(),
-    contactName: data.get("contactName").trim(),
-    zipCode: data.get("zipCode").trim(),
-    address: data.get("address").trim(),
-    addressNumber: data.get("addressNumber").trim(),
-    addressComplement: data.get("addressComplement").trim(),
-    neighborhood: data.get("neighborhood").trim(),
-    city: data.get("city").trim(),
-    state: data.get("state").trim().toUpperCase(),
-    notes: data.get("notes").trim(),
-    priceGroup: data.get("priceGroup"),
-    billingFrequency: data.get("billingFrequency") || "semanal"
-  };
+// Gravacao do cadastro de cliente (dialogo antigo e React em src/adminDialogs). Recebe os campos
+// ja lidos; devolve { ok:false, error, field } ou { ok:true }. Os obrigatorios sao os mesmos do
+// formulario (Nome, WhatsApp, Tabela de precos).
+const CLIENT_TEXT_FIELDS = ["name", "phone", "document", "email", "contactName", "zipCode", "address",
+  "addressNumber", "addressComplement", "neighborhood", "city", "state", "notes"];
+
+function saveClient(input, { onCommitted } = {}) {
+  const text = (name) => String(input[name] ?? "").trim();
+  if (!text("name")) return { ok: false, error: "Informe o nome do cliente.", field: "name" };
+  if (!text("phone")) return { ok: false, error: "Informe o WhatsApp do cliente.", field: "phone" };
+  if (!input.priceGroup) return { ok: false, error: "Selecione a tabela de preços.", field: "priceGroup" };
+  const client = { id: input.clientId || crypto.randomUUID() };
+  CLIENT_TEXT_FIELDS.forEach((name) => { client[name] = text(name); });
+  client.state = client.state.toUpperCase();
+  client.priceGroup = input.priceGroup;
+  client.billingFrequency = input.billingFrequency || "semanal";
   const index = state.clients.findIndex((item) => item.id === client.id);
   const isNewClient = index < 0;
   if (index >= 0) state.clients[index] = client;
   else state.clients.push(client);
-  event.currentTarget.reset();
-  event.currentTarget.closest("dialog").close();
+  onCommitted?.();
   saveState();
   showAppAlert(isNewClient ? "Cliente cadastrado com sucesso." : "Cliente atualizado com sucesso.", { type: "success" });
+  return { ok: true, client };
+}
+
+document.getElementById("clientForm").addEventListener("submit", (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const input = { clientId: data.get("clientId"), priceGroup: data.get("priceGroup"), billingFrequency: data.get("billingFrequency") };
+  CLIENT_TEXT_FIELDS.forEach((name) => { input[name] = data.get(name); });
+  const result = saveClient(input, {
+    onCommitted: () => {
+      form.reset();
+      form.closest("dialog").close();
+    }
+  });
+  if (!result.ok) {
+    showAppAlert(result.error, { type: "warning" });
+    setClientDialogTab("main");
+    form.elements[result.field]?.focus();
+  }
 });
 
 document.getElementById("priceTableForm").addEventListener("submit", (event) => {
@@ -12498,7 +12524,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=300").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=301").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

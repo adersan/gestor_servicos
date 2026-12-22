@@ -7,13 +7,16 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import type { BillingRecord, PaymentRecord } from "@/adminDialogs/bridge";
+import type { Client } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
+import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
 import "@/index.css";
 
 function AdminDialogsHost() {
   const [payment, setPayment] = useState<PaymentOpenArgs | null>(null);
   const [billing, setBilling] = useState<BillingOpenArgs | null>(null);
+  const [client, setClient] = useState<ClientOpenArgs | null>(null);
   useEffect(() => {
     // Chamado por openPaymentForm (app.js).
     window.openReactPayment = (item = null, billing = null, mode = "partial") => {
@@ -23,7 +26,11 @@ function AdminDialogsHost() {
     window.openReactBilling = (batch = false) => {
       setBilling({ key: Date.now(), batch: Boolean(batch) });
     };
-    return () => { delete window.openReactPayment; delete window.openReactBilling; };
+    // Chamado por openClientForm (app.js): "Novo cliente" e "Editar" do cadastro.
+    window.openReactClientForm = (item = null) => {
+      setClient({ key: Date.now(), client: item || null });
+    };
+    return () => { delete window.openReactPayment; delete window.openReactBilling; delete window.openReactClientForm; };
   }, []);
   return (
     <>
@@ -32,6 +39,13 @@ function AdminDialogsHost() {
           key={payment.key}
           args={payment}
           onClosed={() => setPayment((current) => (current?.key === payment.key ? null : current))}
+        />
+      )}
+      {client && (
+        <ClientDialog
+          key={client.key}
+          args={client}
+          onClosed={() => setClient((current) => (current?.key === client.key ? null : current))}
         />
       )}
       {billing && (
@@ -53,6 +67,7 @@ declare global {
   interface Window {
     openReactPayment?: (item?: PaymentRecord | null, billing?: BillingRecord | null, mode?: string) => void;
     openReactBilling?: (batch?: boolean) => void;
+    openReactClientForm?: (client?: Client | null) => void;
     mountReactAdminDialogs?: (root: HTMLElement) => void;
   }
 }

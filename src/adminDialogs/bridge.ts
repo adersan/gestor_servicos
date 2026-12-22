@@ -50,7 +50,27 @@ export interface PaymentInput {
 
 export type SaveResult = { ok: true } | { ok: false; error: string; field?: string };
 
+export interface ClientInput {
+  clientId: string;
+  name: string;
+  phone: string;
+  document: string;
+  email: string;
+  contactName: string;
+  zipCode: string;
+  address: string;
+  addressNumber: string;
+  addressComplement: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  notes: string;
+  priceGroup: string;
+  billingFrequency: string;
+}
+
 interface AdminState {
+  priceTables: string[];
   clients: Client[];
   paymentMethods: PaymentMethodRecord[];
 }
@@ -72,6 +92,8 @@ interface Bridge {
   generateBilling: (input: BillingInput, opts: GenerateOptions) => Promise<GenerateResult>;
   generateBillingBatch: (input: BillingInput, opts: GenerateOptions) => Promise<GenerateResult>;
   currentOperationalWeek: () => { startDate: string; endDate: string };
+  saveClient: (input: ClientInput, opts: { onCommitted?: () => void }) => SaveResult;
+  formatCpfCnpjInput: (value: string) => string;
 }
 
 export const app = window as unknown as Window & Bridge;
