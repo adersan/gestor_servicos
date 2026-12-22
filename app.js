@@ -3340,7 +3340,19 @@ function nextCatalogCode() {
   return String(highest + 1);
 }
 
+// Cadastro de servico em React (src/adminDialogs): ligado por padrao para todos desde 2026-12-22
+// (desktop = formulario completo, celular/tablet = etapa a etapa); ?newCadastroServico=0 volta a
+// este dialogo naquele aparelho. Sem o pacote React, cai aqui tambem.
+function reactCatalogFormEnabled() {
+  return localStorage.getItem("gestor-servicos-react-cadastro-servico") !== "0"
+    && typeof window.openReactCatalogForm === "function";
+}
+
 function openCatalogForm(item = null) {
+  if (reactCatalogFormEnabled()) {
+    window.openReactCatalogForm(item);
+    return;
+  }
   const form = document.getElementById("catalogForm");
   form.reset();
   form.elements.catalogId.value = item?.id || "";
@@ -6036,10 +6048,40 @@ document.getElementById("priceTableForm").addEventListener("submit", (event) => 
   }, true);
 })();
 
+// Gravacao do cadastro de servico (dialogo antigo e React em src/adminDialogs). Recebe
+// { catalogId, code, name, prices: { tabela: valor }, supplierServiceIds } ja lidos; devolve
+// { ok:false, error, field } ou { ok:true }. O servico de fornecedor digitado sem "+" e resolvido
+// por quem chama, antes (no antigo, addCatalogSupplierLink).
+function saveCatalogItem(input, { onCommitted } = {}) {
+  const code = String(input.code || "").trim();
+  if (code && state.catalog.some((catalogItem) => catalogItem.code === code && catalogItem.id !== input.catalogId)) {
+    return { ok: false, error: "Este código já está sendo usado por outro serviço.", field: "code" };
+  }
+  if (!String(input.name || "").trim()) return { ok: false, error: "Informe o nome do serviço.", field: "name" };
+  const missingPrice = state.priceTables.find((table) => input.prices?.[table] === "" || input.prices?.[table] == null || Number(input.prices[table]) < 0);
+  if (missingPrice) return { ok: false, error: "Informe o preço para todas as tabelas.", field: `price:${missingPrice}` };
+  const item = {
+    id: input.catalogId || crypto.randomUUID(),
+    code,
+    name: input.name,
+    prices: Object.fromEntries(state.priceTables.map((table) => [table, Number(input.prices[table])])),
+    supplierServiceIds: [...(input.supplierServiceIds || [])]
+  };
+  const existingIndex = state.catalog.findIndex((catalogItem) => catalogItem.id === item.id);
+  const isNewCatalogItem = existingIndex < 0;
+  if (existingIndex >= 0) state.catalog[existingIndex] = item;
+  else state.catalog.push(item);
+  onCommitted?.();
+  saveState();
+  showAppAlert(isNewCatalogItem ? "Serviço cadastrado com sucesso." : "Serviço atualizado com sucesso.", { type: "success" });
+  return { ok: true };
+}
+
 document.getElementById("catalogForm").addEventListener("submit", (event) => {
   if (event.submitter?.value === "cancel") return;
   event.preventDefault();
-  const data = new FormData(event.currentTarget);
+  const form = event.currentTarget;
+  const data = new FormData(form);
   const code = String(data.get("code") || "").trim();
   if (code && state.catalog.some((catalogItem) =>
     catalogItem.code === code && catalogItem.id !== data.get("catalogId"))) {
@@ -6048,22 +6090,19 @@ document.getElementById("catalogForm").addEventListener("submit", (event) => {
   }
   // Servico do fornecedor digitado sem apertar "+" entra no vinculo ao salvar; se for invalido, nao salva.
   if (!addCatalogSupplierLink({ silentWhenEmpty: true })) return;
-  const item = {
-    id: data.get("catalogId") || crypto.randomUUID(),
+  const result = saveCatalogItem({
+    catalogId: data.get("catalogId"),
     code,
     name: data.get("name"),
-    prices: Object.fromEntries([...event.currentTarget.querySelectorAll("[data-price-table]")]
-      .map((input) => [input.dataset.priceTable, Number(input.value)])),
-    supplierServiceIds: [...catalogSupplierLinkIds]
-  };
-  const existingIndex = state.catalog.findIndex((catalogItem) => catalogItem.id === item.id);
-  const isNewCatalogItem = existingIndex < 0;
-  if (existingIndex >= 0) state.catalog[existingIndex] = item;
-  else state.catalog.push(item);
-  event.currentTarget.reset();
-  event.currentTarget.closest("dialog").close();
-  saveState();
-  showAppAlert(isNewCatalogItem ? "Serviço cadastrado com sucesso." : "Serviço atualizado com sucesso.", { type: "success" });
+    prices: Object.fromEntries([...form.querySelectorAll("[data-price-table]")].map((input) => [input.dataset.priceTable, input.value])),
+    supplierServiceIds: catalogSupplierLinkIds
+  }, {
+    onCommitted: () => {
+      form.reset();
+      form.closest("dialog").close();
+    }
+  });
+  if (!result.ok) showAppAlert(result.error, { type: "warning" });
 });
 
 function askEntryContinuation() {
@@ -12524,7 +12563,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=301").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=302").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

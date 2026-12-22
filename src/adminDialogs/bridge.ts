@@ -69,8 +69,30 @@ export interface ClientInput {
   billingFrequency: string;
 }
 
+export interface CatalogRecord {
+  id: string;
+  code?: string;
+  name: string;
+  prices: Record<string, number>;
+  supplierServiceIds?: string[];
+}
+
+export interface SupplierRecord { id: string; name: string; isDefault?: boolean }
+export interface SupplierServiceRecord { id: string; supplierId: string; code?: string; name: string; cost: number; active?: boolean }
+
+export interface CatalogInput {
+  catalogId: string;
+  code: string;
+  name: string;
+  prices: Record<string, string>;
+  supplierServiceIds: string[];
+}
+
 interface AdminState {
   priceTables: string[];
+  catalog: CatalogRecord[];
+  suppliers: SupplierRecord[];
+  supplierServices: SupplierServiceRecord[];
   clients: Client[];
   paymentMethods: PaymentMethodRecord[];
 }
@@ -94,6 +116,9 @@ interface Bridge {
   currentOperationalWeek: () => { startDate: string; endDate: string };
   saveClient: (input: ClientInput, opts: { onCommitted?: () => void }) => SaveResult;
   formatCpfCnpjInput: (value: string) => string;
+  saveCatalogItem: (input: CatalogInput, opts: { onCommitted?: () => void }) => SaveResult;
+  nextCatalogCode: () => string;
+  searchableText: (...values: unknown[]) => string;
 }
 
 export const app = window as unknown as Window & Bridge;

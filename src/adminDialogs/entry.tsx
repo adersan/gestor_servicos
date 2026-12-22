@@ -6,9 +6,10 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { BillingRecord, PaymentRecord } from "@/adminDialogs/bridge";
+import type { BillingRecord, CatalogRecord, PaymentRecord } from "@/adminDialogs/bridge";
 import type { Client } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
+import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
 import "@/index.css";
@@ -17,6 +18,7 @@ function AdminDialogsHost() {
   const [payment, setPayment] = useState<PaymentOpenArgs | null>(null);
   const [billing, setBilling] = useState<BillingOpenArgs | null>(null);
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
+  const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   useEffect(() => {
     // Chamado por openPaymentForm (app.js).
     window.openReactPayment = (item = null, billing = null, mode = "partial") => {
@@ -30,7 +32,14 @@ function AdminDialogsHost() {
     window.openReactClientForm = (item = null) => {
       setClient({ key: Date.now(), client: item || null });
     };
-    return () => { delete window.openReactPayment; delete window.openReactBilling; delete window.openReactClientForm; };
+    // Chamado por openCatalogForm (app.js): "Novo servico" e "Editar" do catalogo.
+    window.openReactCatalogForm = (item = null) => {
+      setCatalog({ key: Date.now(), item: item || null });
+    };
+    return () => {
+      delete window.openReactPayment; delete window.openReactBilling;
+      delete window.openReactClientForm; delete window.openReactCatalogForm;
+    };
   }, []);
   return (
     <>
@@ -46,6 +55,13 @@ function AdminDialogsHost() {
           key={client.key}
           args={client}
           onClosed={() => setClient((current) => (current?.key === client.key ? null : current))}
+        />
+      )}
+      {catalog && (
+        <CatalogDialog
+          key={catalog.key}
+          args={catalog}
+          onClosed={() => setCatalog((current) => (current?.key === catalog.key ? null : current))}
         />
       )}
       {billing && (
@@ -68,6 +84,7 @@ declare global {
     openReactPayment?: (item?: PaymentRecord | null, billing?: BillingRecord | null, mode?: string) => void;
     openReactBilling?: (batch?: boolean) => void;
     openReactClientForm?: (client?: Client | null) => void;
+    openReactCatalogForm?: (item?: CatalogRecord | null) => void;
     mountReactAdminDialogs?: (root: HTMLElement) => void;
   }
 }
