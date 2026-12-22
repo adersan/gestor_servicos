@@ -716,6 +716,7 @@
     renderPayables();
     renderSupplierPayments();
     renderSupplierOnlineEntries();
+    syncClientSupplierAvailability();
   }
 
   function showSupplierTab(tab) {
@@ -1015,18 +1016,32 @@
     byId("clientSupplierServiceItemsSection")?.classList.toggle("hidden", hidden);
   }
 
+  // Complementar nao pode ter fornecedor proprio: trava por regra, nao por falta de dados.
+  let clientEntryLockedAsSecondary = false;
+
   function resetClientEntryOptions(disabled = false, existingLinks = []) {
     const form = byId("serviceForm");
     const checkbox = form.elements.hasSupplierService;
+    clientEntryLockedAsSecondary = Boolean(disabled);
     clientSupplierServiceValues = existingLinks.map((link) => ({ ...link }));
     renderClientSupplierServices();
     checkbox.checked = Boolean(clientSupplierServiceValues.length);
-    checkbox.disabled = disabled || !state.suppliers.length || !state.supplierServices.length;
     toggleClientSupplierServiceSection(!clientSupplierServiceValues.length);
     form.elements.supplierId.value = defaultSupplier()?.id || "";
     form.elements.supplierSearch.value = supplierOptionLabel(defaultSupplier());
     syncClientEntryServices();
-    byId("clientSupplierServiceHint").textContent = checkbox.disabled && !disabled
+    syncClientSupplierAvailability();
+  }
+
+  // Recalcula se a caixa "utiliza servico de fornecedor" pode ser marcada.
+  // Chamado ao abrir o lancamento e a cada render: se o dialogo abriu antes de
+  // fornecedores/servicos chegarem do banco, a caixa destrava quando chegam.
+  function syncClientSupplierAvailability() {
+    const checkbox = byId("serviceForm")?.elements.hasSupplierService;
+    if (!checkbox) return;
+    const missingData = !state.suppliers.length || !state.supplierServices.length;
+    checkbox.disabled = clientEntryLockedAsSecondary || (missingData && !checkbox.checked);
+    byId("clientSupplierServiceHint").textContent = checkbox.disabled && !clientEntryLockedAsSecondary
       ? "Cadastre um fornecedor e pelo menos um serviço para ativar esta opção."
       : "Adicione um ou mais serviços. Cada custo será lançado separadamente por placa/referência.";
   }
