@@ -12,7 +12,7 @@
       if (savedTheme && savedTheme !== "verde") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=175">
+  <link rel="stylesheet" href="styles.css?v=176">
 </head>
 <body class="auth-loading">
   <section id="authScreen" class="auth-screen" aria-live="polite">
@@ -1660,6 +1660,7 @@
       <div class="service-quick-view-scroll">
         <div id="serviceQuickViewContent"></div>
       </div>
+      <button id="serviceQuickViewShareButton" class="primary full service-quick-view-share hidden" type="button">Compartilhar com fornecedor</button>
       <button class="secondary full service-quick-view-close" type="button" data-close-dialog>Fechar</button>
     </div>
   </dialog>
@@ -1670,6 +1671,7 @@
       <div class="service-quick-view-scroll">
         <div id="supplierEntryQuickViewContent"></div>
       </div>
+      <button id="supplierEntryQuickViewShareButton" class="primary full service-quick-view-share hidden" type="button">Compartilhar no WhatsApp</button>
       <button class="secondary full service-quick-view-close" type="button" data-close-dialog>Fechar</button>
     </div>
   </dialog>
@@ -2897,8 +2899,8 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=61"></script>
-  <script src="app.js?v=259"></script>
-  <script src="supplier.js?v=75"></script>
+  <script src="app.js?v=260"></script>
+  <script src="supplier.js?v=76"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=10">
   <script src="react/dashboard.js?v=10"></script>
   <link rel="stylesheet" href="react/payments.css?v=3">

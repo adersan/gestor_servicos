@@ -1939,6 +1939,14 @@ function openServiceQuickView(primaryId) {
   document.getElementById("serviceQuickViewContent").innerHTML = ordered.length > 1
     ? `<section class="linked-service-group">${ordered.map((item) => serviceItemMarkup(item, true)).join("")}</section>`
     : serviceItemMarkup(ordered[0]);
+  // Compartilhar de novo com o fornecedor: servicos de fornecedor ativos ligados a este
+  // lancamento (principal e complementares).
+  const orderedIds = new Set(ordered.map((item) => item.id));
+  const linkedSupplierEntries = state.supplierEntries
+    .filter((entry) => orderedIds.has(entry.clientServiceEntryId) && entry.status !== "Cancelado");
+  const shareButton = document.getElementById("serviceQuickViewShareButton");
+  shareButton.dataset.entryIds = linkedSupplierEntries.map((entry) => entry.id).join(",");
+  shareButton.classList.toggle("hidden", !linkedSupplierEntries.length);
   document.getElementById("serviceQuickViewDialog").showModal();
 }
 
@@ -6990,6 +6998,13 @@ document.getElementById("serviceBulkActions").addEventListener("click", async (e
   selectedServiceIds.clear();
   saveState();
   showAppAlert(`${eligible.length} lançamento(s) atualizado(s).${skipped ? ` ${skipped} ignorado(s) por status incompatível.` : ""}`, { type: "success" });
+});
+document.getElementById("serviceQuickViewShareButton").addEventListener("click", (event) => {
+  const ids = (event.currentTarget.dataset.entryIds || "").split(",").filter(Boolean);
+  const entries = state.supplierEntries.filter((entry) => ids.includes(entry.id));
+  if (!entries.length) return;
+  document.getElementById("serviceQuickViewDialog").close();
+  window.supplierModule?.offerSupplierRequestShare(entries);
 });
 document.getElementById("serviceQuickViewDialog").addEventListener("click", (event) => {
   if (event.target.closest("[data-edit-entry], [data-cancel-entry], [data-delete-entry], [data-service-status], [data-request-delivery]")) {
@@ -12368,7 +12383,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=289").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=290").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

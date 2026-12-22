@@ -430,6 +430,9 @@
     const entry = state.supplierEntries.find((item) => item.id === id);
     if (!entry) return;
     byId("supplierEntryQuickViewContent").innerHTML = supplierEntryItemMarkup(entry);
+    const shareButton = byId("supplierEntryQuickViewShareButton");
+    shareButton.dataset.entryId = entry.id;
+    shareButton.classList.toggle("hidden", entry.status === "Cancelado");
     byId("supplierEntryQuickViewDialog").showModal();
   }
 
@@ -1160,7 +1163,6 @@
         </button>
       </section>`;
     }).join("");
-    byId("supplierRequestShareCloseButton").textContent = "Agora não";
     byId("supplierRequestShareDialog").showModal();
     // Foco no primeiro "Compartilhar" (e nao no X) para o Enter enviar direto.
     byId("supplierRequestShareList").querySelector("[data-share-new-supplier-entries]")?.focus();
@@ -2210,14 +2212,13 @@
     if (shareNewEntries) {
       try {
         await shareSupplierRequests(shareNewEntries.dataset.shareNewSupplierEntries);
-        // Continua aberto para permitir compartilhar de novo; o Enter seguinte vai para o
-        // proximo fornecedor ainda nao enviado ou, se todos ja foram, para o Fechar.
-        shareNewEntries.closest(".supplier-request-share-card")?.classList.add("is-shared");
-        shareNewEntries.textContent = "Compartilhar novamente";
-        shareNewEntries.classList.replace("primary", "secondary");
-        byId("supplierRequestShareCloseButton").textContent = "Fechar";
-        const pending = byId("supplierRequestShareList").querySelector(".supplier-request-share-card:not(.is-shared) [data-share-new-supplier-entries]");
-        (pending || byId("supplierRequestShareCloseButton")).focus();
+        // Fecha quando todos os fornecedores ja foram enviados; para compartilhar de novo
+        // existe o botao nos Detalhes do lancamento (cliente e fornecedor).
+        shareNewEntries.textContent = "Compartilhado";
+        shareNewEntries.disabled = true;
+        const pending = byId("supplierRequestShareList").querySelector("[data-share-new-supplier-entries]:not(:disabled)");
+        if (pending) pending.focus();
+        else closeSupplierRequestShare();
       } catch (error) {
         if (error?.name !== "AbortError") showAppAlert("Não foi possível abrir o compartilhamento do WhatsApp.", { type: "error" });
       }
@@ -2501,9 +2502,8 @@
     event.preventDefault();
     const card = event.target.closest(".supplier-request-share-card");
     const button = card?.querySelector("[data-share-new-supplier-entries]")
-      || byId("supplierRequestShareList").querySelector(".supplier-request-share-card:not(.is-shared) [data-share-new-supplier-entries]");
-    if (button) button.click();
-    else byId("supplierRequestShareCloseButton").focus();
+      || byId("supplierRequestShareList").querySelector("[data-share-new-supplier-entries]:not(:disabled)");
+    if (button && !button.disabled) button.click();
   });
   byId("supplierRequestShareDialog").addEventListener("cancel", (event) => {
     event.preventDefault();
@@ -2557,6 +2557,12 @@
     selectedSupplierEntryIds.clear();
     saveState();
     showAppAlert(`${eligible.length} lançamento(s) atualizado(s).${skipped ? ` ${skipped} ignorado(s) por status incompatível ou já em conta a pagar.` : ""}`, { type: "success" });
+  });
+  byId("supplierEntryQuickViewShareButton").addEventListener("click", (event) => {
+    const entry = state.supplierEntries.find((item) => item.id === event.currentTarget.dataset.entryId);
+    if (!entry) return;
+    byId("supplierEntryQuickViewDialog").close();
+    offerSupplierRequestShare([entry]);
   });
   byId("supplierEntryQuickViewDialog").addEventListener("click", (event) => {
     if (event.target.closest("[data-edit-supplier-entry], [data-cancel-supplier-entry], [data-delete-supplier-entry], [data-supplier-entry-status]")) {
