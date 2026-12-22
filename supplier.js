@@ -1136,10 +1136,19 @@
       const destination = supplier?.whatsappDestination === "group"
         ? `Grupo: ${supplier.whatsappGroupName || "escolher no WhatsApp"}`
         : `WhatsApp: ${supplier?.phone || "não cadastrado"}`;
+      const groups = [...new Set(items.map((item) => item.description || ""))];
+      const groupToggles = groups.length > 1 ? `<div class="supplier-share-groups">
+          <span>Marcar por serviço</span>
+          ${groups.map((name, index) => `<label class="supplier-share-group">
+            <input type="checkbox" data-supplier-share-group="${supplierId}" data-group-index="${index}" checked>
+            <span>${escapeHtml(name || "Sem descrição")} (${items.filter((item) => (item.description || "") === name).length})</span>
+          </label>`).join("")}
+        </div>` : "";
       return `<section class="supplier-request-share-card">
         <div><h3>${escapeHtml(supplier?.name || "Fornecedor")}</h3><span>${escapeHtml(destination)}</span></div>
+        ${groupToggles}
         ${items.map((item) => `<label class="supplier-share-option">
-          <input type="checkbox" value="${item.id}" data-supplier-share-entry="${supplierId}" checked>
+          <input type="checkbox" value="${item.id}" data-supplier-share-entry="${supplierId}" data-group-index="${groups.indexOf(item.description || "")}" checked>
           <span><strong>${escapeHtml(item.reference || "Sem referência")}</strong><small>${escapeHtml(item.description)}</small></span>
         </label>`).join("")}
         <label class="supplier-share-greeting">
@@ -1151,8 +1160,21 @@
         </button>
       </section>`;
     }).join("");
+    byId("supplierRequestShareCloseButton").textContent = "Agora não";
     byId("supplierRequestShareDialog").showModal();
+    // Foco no primeiro "Compartilhar" (e nao no X) para o Enter enviar direto.
+    byId("supplierRequestShareList").querySelector("[data-share-new-supplier-entries]")?.focus();
     return new Promise((resolve) => { supplierRequestShareResolver = resolve; });
+  }
+
+  // Mantem o "marcar por servico" coerente com as marcacoes individuais (todos/nenhum/parcial).
+  function syncSupplierShareGroups(card) {
+    card.querySelectorAll("[data-supplier-share-group]").forEach((groupField) => {
+      const entries = [...card.querySelectorAll(`[data-supplier-share-entry][data-group-index="${groupField.dataset.groupIndex}"]`)];
+      const checked = entries.filter((field) => field.checked).length;
+      groupField.checked = checked === entries.length;
+      groupField.indeterminate = checked > 0 && checked < entries.length;
+    });
   }
 
   function closeSupplierRequestShare() {
@@ -2188,10 +2210,14 @@
     if (shareNewEntries) {
       try {
         await shareSupplierRequests(shareNewEntries.dataset.shareNewSupplierEntries);
-        shareNewEntries.textContent = "Compartilhado";
-        shareNewEntries.disabled = true;
-        const pending = document.querySelectorAll("#supplierRequestShareList [data-share-new-supplier-entries]:not(:disabled)");
-        if (!pending.length) closeSupplierRequestShare();
+        // Continua aberto para permitir compartilhar de novo; o Enter seguinte vai para o
+        // proximo fornecedor ainda nao enviado ou, se todos ja foram, para o Fechar.
+        shareNewEntries.closest(".supplier-request-share-card")?.classList.add("is-shared");
+        shareNewEntries.textContent = "Compartilhar novamente";
+        shareNewEntries.classList.replace("primary", "secondary");
+        byId("supplierRequestShareCloseButton").textContent = "Fechar";
+        const pending = byId("supplierRequestShareList").querySelector(".supplier-request-share-card:not(.is-shared) [data-share-new-supplier-entries]");
+        (pending || byId("supplierRequestShareCloseButton")).focus();
       } catch (error) {
         if (error?.name !== "AbortError") showAppAlert("Não foi possível abrir o compartilhamento do WhatsApp.", { type: "error" });
       }
@@ -2459,6 +2485,26 @@
     SUPPLIER_ENTRY_SIMPLE_STATUS_INITIALS
   };
   resetClientEntryOptions();
+  byId("supplierRequestShareList").addEventListener("change", (event) => {
+    const card = event.target.closest(".supplier-request-share-card");
+    if (!card) return;
+    const groupField = event.target.closest("[data-supplier-share-group]");
+    if (groupField) {
+      card.querySelectorAll(`[data-supplier-share-entry][data-group-index="${groupField.dataset.groupIndex}"]`)
+        .forEach((field) => { field.checked = groupField.checked; });
+    }
+    syncSupplierShareGroups(card);
+  });
+  byId("supplierRequestShareDialog").addEventListener("keydown", (event) => {
+    // Botao focado ja responde ao Enter sozinho; nas caixas de marcar, Enter compartilha.
+    if (event.key !== "Enter" || event.target.tagName === "BUTTON") return;
+    event.preventDefault();
+    const card = event.target.closest(".supplier-request-share-card");
+    const button = card?.querySelector("[data-share-new-supplier-entries]")
+      || byId("supplierRequestShareList").querySelector(".supplier-request-share-card:not(.is-shared) [data-share-new-supplier-entries]");
+    if (button) button.click();
+    else byId("supplierRequestShareCloseButton").focus();
+  });
   byId("supplierRequestShareDialog").addEventListener("cancel", (event) => {
     event.preventDefault();
     closeSupplierRequestShare();

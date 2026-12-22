@@ -403,6 +403,7 @@ main { max-width: 1180px; margin: auto; padding: 28px 20px 64px; }
 .payment-status-linked-paid { color: #117440; background: #edf9f2; }
 .payment-detail-content { padding: 24px; }
 .service-quick-view-content { padding: 24px; }
+.service-quick-view-close { margin-top: 14px; }
 #serviceQuickViewDialog .timeline-item { padding: 12px; border-radius: 13px; }
 #serviceQuickViewDialog .timeline-item h3 { font-size: 15px; }
 #serviceQuickViewDialog .service-card-reference { margin: 3px 0 0; padding: 4px 8px; font-size: 14px; }
@@ -555,6 +556,11 @@ input[type="date"] { -webkit-appearance: none; appearance: none; border-radius: 
 .supplier-share-option input { width: 18px; height: 18px; }
 .supplier-share-option strong, .supplier-share-option small { display: block; }
 .supplier-share-option small { margin-top: 2px; color: var(--muted); }
+.supplier-share-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.supplier-share-groups > span { width: 100%; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.supplier-share-group { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 13px; font-weight: 750; cursor: pointer; }
+.supplier-share-group input { width: 16px; height: 16px; }
+.supplier-request-share-card.is-shared h3::after { content: " ✓ compartilhado"; color: #117440; font-size: 12px; font-weight: 800; }
 .supplier-share-greeting { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .supplier-share-greeting input { width: 17px; height: 17px; }
 .delivered-label { background: #edf9f2; color: #117440; }
@@ -1222,6 +1228,7 @@ kbd { display: inline-block; min-width: 28px; padding: 5px 7px; border: 1px soli
   dialog[open]:not(.wide-dialog) .payment-detail-content { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden; gap: 11px; padding: 0 14px; }
   .payment-detail-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   dialog[open]:not(.wide-dialog) .service-quick-view-content { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden; gap: 11px; padding: 0 14px; }
+  .service-quick-view-close { flex: 0 0 auto; margin: 0 0 14px; }
   .service-quick-view-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   dialog .dialog-heading { position: sticky; top: 0; z-index: 4; margin: 0 -14px 2px; padding: 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
   dialog .dialog-heading h2 { font-size: 23px; }

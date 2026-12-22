@@ -12,7 +12,7 @@
       if (savedTheme && savedTheme !== "verde") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=174">
+  <link rel="stylesheet" href="styles.css?v=175">
 </head>
 <body class="auth-loading">
   <section id="authScreen" class="auth-screen" aria-live="polite">
@@ -1660,6 +1660,7 @@
       <div class="service-quick-view-scroll">
         <div id="serviceQuickViewContent"></div>
       </div>
+      <button class="secondary full service-quick-view-close" type="button" data-close-dialog>Fechar</button>
     </div>
   </dialog>
 
@@ -1669,6 +1670,7 @@
       <div class="service-quick-view-scroll">
         <div id="supplierEntryQuickViewContent"></div>
       </div>
+      <button class="secondary full service-quick-view-close" type="button" data-close-dialog>Fechar</button>
     </div>
   </dialog>
 
@@ -2500,7 +2502,7 @@
       </div>
       <p class="meta">Marque os serviços. Para grupos, escolha o grupo quando o WhatsApp abrir.</p>
       <div id="supplierRequestShareList" class="supplier-request-share-list"></div>
-      <button class="secondary full" type="button" data-close-supplier-request-share>Agora não</button>
+      <button id="supplierRequestShareCloseButton" class="secondary full" type="button" data-close-supplier-request-share>Agora não</button>
     </div>
   </dialog>
   <dialog id="supplierPayableDialog">
@@ -2895,8 +2897,8 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=61"></script>
-  <script src="app.js?v=258"></script>
-  <script src="supplier.js?v=74"></script>
+  <script src="app.js?v=259"></script>
+  <script src="supplier.js?v=75"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=10">
   <script src="react/dashboard.js?v=10"></script>
   <link rel="stylesheet" href="react/payments.css?v=3">
