@@ -9,7 +9,11 @@ const trackingServiceDisplayKey = "gestor_servicos_tracking_service_display";
 // disparando fetch reais contra as mesmas Netlify Functions por baixo do
 // painel React (DOM escondido, mas a rede nao), reacendendo o problema de
 // egress ja enfrentado neste projeto.
-const trackingReactActive = localStorage.getItem("gestor-servicos-react-acompanhamento") === "1";
+// Desde 2026-12-22 o React e o padrao e este arquivo virou reserva: com o React
+// ligado, os dois blocos de inicializacao abaixo (startTrackingVanilla*) NAO rodam;
+// ficam em window.startTrackingVanilla, que o script do fim do acompanhamento.html
+// chama se o pacote React nao carregar. ?newAcompanhamento=0 volta ao portal antigo.
+const trackingReactActive = localStorage.getItem("gestor-servicos-react-acompanhamento") !== "0";
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 let refreshInProgress = false;
 let trackingData = null;
@@ -836,7 +840,7 @@ async function enterFullAccess(credentials) {
   render(data);
 }
 
-if (!trackingReactActive) {
+function startTrackingVanillaListeners() {
 document.getElementById("refreshButton").addEventListener("click", refreshTracking);
 document.getElementById("trackingPeriodPrev").addEventListener("click", () => navigateTrackingWeek(-1));
 document.getElementById("trackingPeriodNext").addEventListener("click", () => navigateTrackingWeek(1));
@@ -1107,7 +1111,7 @@ function validateTrackingRequestStep(step) {
   return true;
 }
 
-if (!trackingReactActive) {
+function startTrackingVanillaRequests() {
 document.getElementById("openTrackingRequestDialog").addEventListener("click", () => {
   trackingPickerPages.service = 0;
   trackingPickerPages.requester = 0;
@@ -1287,3 +1291,10 @@ setInterval(() => {
 
 loadTracking().catch(showError);
 }
+
+function startTrackingVanilla() {
+  startTrackingVanillaListeners();
+  startTrackingVanillaRequests();
+}
+if (trackingReactActive) window.startTrackingVanilla = startTrackingVanilla;
+else startTrackingVanilla();

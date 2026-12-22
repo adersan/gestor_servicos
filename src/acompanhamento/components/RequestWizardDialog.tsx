@@ -32,7 +32,8 @@ function PickerGrid({
   onPrev,
   onNext,
   onSelect,
-  onReveal
+  onReveal,
+  revealLabel = "Buscar"
 }: {
   items: PickerItem[];
   page: number;
@@ -41,6 +42,7 @@ function PickerGrid({
   onNext: () => void;
   onSelect: (id: string) => void;
   onReveal: () => void;
+  revealLabel?: string;
 }) {
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
   const safePage = Math.min(Math.max(page, 0), totalPages - 1);
@@ -82,7 +84,7 @@ function PickerGrid({
           onClick={onReveal}
           className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink"
         >
-          Buscar
+          {revealLabel}
         </button>
         <button
           type="button"
@@ -117,6 +119,8 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
   const [requestedBy, setRequestedBy] = useState("");
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
+  // Erros em vermelho; andamento/sucesso ("Enviando pedido...", "Solicitante cadastrado.") em neutro.
+  const [messageTone, setMessageTone] = useState<"error" | "info">("error");
   const [submitting, setSubmitting] = useState(false);
   const [addingRequester, setAddingRequester] = useState(false);
 
@@ -141,6 +145,9 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
       setServiceId(firstService?.id || "");
       setServiceSearchValue(requestServiceOptionLabel(firstService));
       if (!dialog.open) dialog.showModal();
+      // showModal poe o foco no X: com o 1o servico ja escolhido, leva pro Continuar
+      // (igual ao portal antigo), senao o Enter fechava a janela.
+      focusStep(1);
     } else if (dialog.open) {
       dialog.close();
     }
@@ -182,6 +189,7 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
   function addCurrentReference(): boolean {
     const value = referenceInput.trim().toUpperCase();
     if (!value) return false;
+    setMessageTone("error");
     if (references.includes(value)) {
       setMessage(`Referência já está na lista: ${value}. Confira se não foi digitação errada (ex.: "O" e "0").`);
     } else {
@@ -221,6 +229,7 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
 
   function validateStep(current: number): boolean {
     setMessage("");
+    setMessageTone("error");
     if (current === 1) {
       const matched = requestServiceMatch(requestServices, serviceSearchValue);
       if (!matched) {
@@ -244,6 +253,8 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
   }
 
   async function handleNext() {
+    // Enter repetido na confirmacao mandava o pedido em dobro.
+    if (submitting) return;
     if (step >= STEP_COUNT) {
       await handleSubmit();
       return;
@@ -259,11 +270,13 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
   async function handleSubmit() {
     const matched = requestServiceMatch(requestServices, serviceSearchValue);
     if (!matched) {
+      setMessageTone("error");
       setMessage("Selecione um serviço válido da lista.");
       goToStep(1);
       return;
     }
     setSubmitting(true);
+    setMessageTone("info");
     setMessage("Enviando pedido...");
     try {
       await onSubmit({
@@ -272,9 +285,10 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
         requestedBy,
         notes
       });
-      setMessage("Pedido enviado com sucesso.");
+      setMessage("");
       onClose();
     } catch (err) {
+      setMessageTone("error");
       setMessage(err instanceof Error ? err.message : String(err));
     } finally {
       setSubmitting(false);
@@ -283,17 +297,20 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
 
   async function handleAddRequester() {
     const name = requestedBy.trim().replace(/\s+/g, " ");
+    setMessageTone("error");
     if (!name) {
       setMessage("Informe o nome do solicitante.");
       return;
     }
     setAddingRequester(true);
+    setMessageTone("info");
     setMessage("Cadastrando solicitante...");
     try {
       const requester = await onAddRequester(name);
       setRequestedBy(requester.name);
       setMessage("Solicitante cadastrado.");
     } catch (err) {
+      setMessageTone("error");
       setMessage(err instanceof Error ? err.message : String(err));
     } finally {
       setAddingRequester(false);
@@ -452,6 +469,7 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
                 onNext={() => setRequesterPage((p) => p + 1)}
                 onSelect={selectRequester}
                 onReveal={revealRequesterSearch}
+                revealLabel="Buscar/novo"
               />
               {requesterSearchRevealed && (
                 <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
@@ -523,7 +541,7 @@ export function RequestWizardDialog({ open, data, onClose, onSubmit, onAddReques
             </div>
           )}
 
-          {message && <p className="mt-3 text-sm text-danger">{message}</p>}
+          {message && <p className={`mt-3 text-sm ${messageTone === "error" ? "text-danger" : "text-muted"}`}>{message}</p>}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-line p-4">

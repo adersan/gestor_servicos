@@ -179,19 +179,22 @@
       <button type="button" class="tracking-primary" data-wizard-next>Continuar</button>
     </div>
   </dialog>
-  <script src="acompanhamento.js?v=51"></script>
-  <link rel="stylesheet" href="react/acompanhamento.css?v=2">
-  <script src="react/acompanhamento.js?v=2"></script>
+  <script src="acompanhamento.js?v=52"></script>
+  <link rel="stylesheet" href="react/acompanhamento.css?v=3">
+  <script src="react/acompanhamento.js?v=3"></script>
   <script>
     (function () {
-      // Primeira fase da migracao React dos portais publicos (fora do index.html
-      // do admin) - flag opt-in por enquanto (diferente da maioria das fases do
-      // admin, que ja nasceram opt-out): ainda nao validado em producao fora do
-      // admin. Vira opt-out so depois de aprovado, igual ao historico do Extras.
-      // A flag em si ja foi sincronizada com a querystring no <head>.
-      var enabled = localStorage.getItem("gestor-servicos-react-acompanhamento") === "1";
+      // Acompanhamento em React ligado por padrao (desde 2026-12-22);
+      // ?newAcompanhamento=0 volta ao portal antigo naquele aparelho. A flag ja foi
+      // sincronizada com a querystring no <head>. Se o pacote React nao carregar,
+      // cai no portal antigo (window.startTrackingVanilla) em vez de pagina vazia.
+      var enabled = localStorage.getItem("gestor-servicos-react-acompanhamento") !== "0";
       var vanilla = document.getElementById("trackingVanilla");
       var root = document.getElementById("rdAcompanhamentoRoot");
+      if (enabled && !window.mountReactAcompanhamento) {
+        window.startTrackingVanilla && window.startTrackingVanilla();
+        return;
+      }
       if (enabled && vanilla && root) {
         vanilla.classList.add("hidden");
         root.classList.remove("hidden");

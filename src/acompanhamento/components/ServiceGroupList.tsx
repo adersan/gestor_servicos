@@ -69,6 +69,15 @@ function ServiceCard({
   );
 }
 
+// Mesmo padrao das listas simples do painel: A fazer preto em negrito, Feito azul,
+// Entregue verde, Cancelado laranja. A zebra vem do acompanhamento.css (tbody > tr par).
+const STATUS_ROW_CLASS: Record<string, string> = {
+  pending: "text-ink font-bold",
+  done: "text-[var(--blue)]",
+  delivered: "text-[var(--green)]",
+  cancelled: "text-[#b36a12]"
+};
+
 function ServiceSimpleRow({ group, showAmounts }: { group: ServiceGroup<TrackingServiceItem>; showAmounts: boolean }) {
   const { primary: item, secondaries } = group;
   const status = statusData(item.status);
@@ -78,13 +87,13 @@ function ServiceSimpleRow({ group, showAmounts }: { group: ServiceGroup<Tracking
   const compactServiceLabel = `${item.service_name}${secondaries.length ? ` +${secondaries.length}` : ""}`;
 
   return (
-    <tr className="border-b border-line last:border-0">
-      <td className="py-2 pr-2 text-xs text-muted">
+    <tr className={`border-b border-line last:border-0 ${STATUS_ROW_CLASS[status.className]}`}>
+      <td className="px-2 py-2 text-xs">
         <span className="max-sm:hidden">{formatDate(item.service_date)}</span>
         <span className="sm:hidden">{formatServiceDay(item.service_date)}</span>
       </td>
-      <td className="py-2 pr-2 text-xs font-semibold text-ink">{item.reference || "Sem referência"}</td>
-      <td className="max-w-[160px] truncate py-2 pr-2 text-xs text-ink">
+      <td className="py-2 pr-2 text-xs">{item.reference || "Sem referência"}</td>
+      <td className="max-w-[160px] truncate py-2 pr-2 text-xs">
         <span className="max-sm:hidden">{fullServiceLabel}</span>
         <span className="sm:hidden">{compactServiceLabel}</span>
       </td>
@@ -92,9 +101,9 @@ function ServiceSimpleRow({ group, showAmounts }: { group: ServiceGroup<Tracking
         <span className="max-sm:hidden">
           <StatusBadge status={item.status} />
         </span>
-        <span className="text-xs font-semibold text-ink sm:hidden">{statusInitial}</span>
+        <span className="text-xs sm:hidden">{statusInitial}</span>
       </td>
-      <td className="py-2 text-right text-xs font-semibold text-ink">{amountText(total, showAmounts)}</td>
+      <td className="py-2 pr-2 text-right text-xs">{amountText(total, showAmounts)}</td>
     </tr>
   );
 }
@@ -126,14 +135,14 @@ export function ServiceGroupList({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left">
+      <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-line text-xs text-muted">
-            <th className="py-2 pr-2 font-semibold">Data</th>
+            <th className="px-2 py-2 font-semibold">Data</th>
             <th className="py-2 pr-2 font-semibold">Referência</th>
             <th className="py-2 pr-2 font-semibold">Serviço</th>
             <th className="py-2 pr-2 font-semibold">Status</th>
-            <th className="py-2 text-right font-semibold">Valor</th>
+            <th className="py-2 pr-2 text-right font-semibold">Valor</th>
           </tr>
         </thead>
         <tbody>

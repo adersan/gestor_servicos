@@ -29,6 +29,7 @@ export function Acompanhamento() {
   const [activeView, setActiveView] = useState<TrackingView>("services");
   const [refreshing, setRefreshing] = useState(false);
   const [navBusy, setNavBusy] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(null);
 
   const accessCodeRef = useRef("");
   const weekOffsetRef = useRef(0);
@@ -38,6 +39,12 @@ export function Acompanhamento() {
   const passwordFormVisibleRef = useRef(false);
 
   dataRef.current = data;
+
+  const showNotice = useCallback((text: string, tone: "success" | "error" = "success") => {
+    const value = { text, tone };
+    setNotice(value);
+    window.setTimeout(() => setNotice((current) => (current === value ? null : current)), tone === "error" ? 6000 : 3500);
+  }, []);
 
   const performLoad = useCallback(async (weekOffsetOverride?: number) => {
     const storedChoice = getStoredChoice();
@@ -89,14 +96,21 @@ export function Acompanhamento() {
       try {
         await performLoad();
       } catch (err) {
-        setErrorMessage(err instanceof Error ? err.message : String(err));
-        setPhase("error");
+        // Com a tela ja carregada, uma falha (inclusive da atualizacao automatica de
+        // 20s) vira aviso e os dados ficam na tela; antes trocava a pagina inteira
+        // por uma tela de erro que so saia recarregando. A automatica falha calada.
+        if (dataRef.current) {
+          if (manual) showNotice(err instanceof Error ? err.message : "Não foi possível atualizar.", "error");
+        } else {
+          setErrorMessage(err instanceof Error ? err.message : String(err));
+          setPhase("error");
+        }
       } finally {
         busyRef.current = false;
         if (manual) setRefreshing(false);
       }
     },
-    [performLoad]
+    [performLoad, showNotice]
   );
 
   useEffect(() => {
@@ -124,8 +138,7 @@ export function Acompanhamento() {
       await performLoad(next);
     } catch (err) {
       weekOffsetRef.current -= delta;
-      setErrorMessage(err instanceof Error ? err.message : String(err));
-      setPhase("error");
+      showNotice(err instanceof Error ? err.message : "Não foi possível trocar de semana.", "error");
     } finally {
       busyRef.current = false;
       setNavBusy(false);
@@ -167,6 +180,7 @@ export function Acompanhamento() {
     notes: string;
   }) {
     await sendTrackingServiceRequest({ accessCode: accessCodeRef.current, ...payload });
+    showNotice("Pedido enviado com sucesso.");
     await refresh(false);
   }
 
@@ -217,6 +231,9 @@ export function Acompanhamento() {
     { key: "financial", label: "Financeiro", visible: data.showAmounts !== false },
     { key: "billing", label: "Relatório de cobrança", visible: Boolean(data.billing) }
   ];
+  // Se a aba escolhida deixou de existir (ex.: a cobranca sumiu ao trocar de semana),
+  // mostra Servicos em vez de uma area em branco.
+  const currentView: TrackingView = tabs.find((tab) => tab.key === activeView)?.visible ? activeView : "services";
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 text-ink">
@@ -265,6 +282,19 @@ export function Acompanhamento() {
         </div>
       </div>
 
+      {notice && (
+        <div
+          role={notice.tone === "error" ? "alert" : "status"}
+          className={
+            notice.tone === "error"
+              ? "mb-4 rounded-xl border border-danger bg-[#fdecea] px-4 py-2.5 text-sm font-semibold text-danger"
+              : "mb-4 rounded-xl border border-[var(--green)] bg-[#edf9f2] px-4 py-2.5 text-sm font-semibold text-[var(--green)]"
+          }
+        >
+          {notice.text}
+        </div>
+      )}
+
       {showSwitchToFull && (
         <button
           type="button"
@@ -284,7 +314,7 @@ export function Acompanhamento() {
               type="button"
               onClick={() => setActiveView(tab.key)}
               className={
-                activeView === tab.key
+                currentView === tab.key
                   ? "rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white"
                   : "rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-soft"
               }
@@ -294,11 +324,11 @@ export function Acompanhamento() {
           ))}
       </nav>
 
-      {activeView === "services" && (
+      {currentView === "services" && (
         <ServicesTab data={data} onSubmitRequest={submitServiceRequest} onAddRequester={addRequester} />
       )}
-      {activeView === "financial" && data.showAmounts !== false && <FinancialTab data={data} />}
-      {activeView === "billing" && data.billing && <BillingTab client={data.client} billing={data.billing} />}
+      {currentView === "financial" && <FinancialTab data={data} />}
+      {currentView === "billing" && data.billing && <BillingTab client={data.client} billing={data.billing} />}
 
       <p className="mt-6 text-center text-xs text-muted">
         Link válido até {new Date(data.expiresAt).toLocaleString("pt-BR")}.
