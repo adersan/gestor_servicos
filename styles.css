@@ -460,21 +460,22 @@ input[type="date"] { -webkit-appearance: none; appearance: none; border-radius: 
 :root { --zebra-bg: color-mix(in srgb, var(--brand-soft) 50%, var(--surface)); }
 tbody > tr:nth-child(even) { background: var(--zebra-bg); }
 .zebra-list > :nth-child(even) { background: var(--zebra-bg); }
-/* Cor por status nas listas simples de lancamentos (serviceStatusRowClass em app.js).
+/* Cor por status nas listas simples de lancamentos (serviceStatusRowClass em app.js):
+   A fazer preto em negrito, Feito azul, Entregue verde, Cancelado laranja, atrasado vermelho.
    [class] so sobe a especificidade para vencer as classes de texto do React (.rd-root .text-ink). */
 .status-row { --status-color: transparent; }
-.status-row-afazer { --status-color: #c2610c; }
+.status-row-afazer { --status-color: var(--ink); }
 .status-row-feito { --status-color: #1768ad; }
 .status-row-entregue { --status-color: #117440; }
-.status-row-cancelado { --status-color: var(--ink); }
+.status-row-cancelado { --status-color: #c2610c; }
 .status-row-atrasado { --status-color: var(--danger); }
-:root[data-theme="dark"] .status-row-afazer, :root[data-theme="bluedark"] .status-row-afazer { --status-color: #f0a04b; }
+:root[data-theme="dark"] .status-row-cancelado, :root[data-theme="bluedark"] .status-row-cancelado { --status-color: #f0a04b; }
 :root[data-theme="dark"] .status-row-feito, :root[data-theme="bluedark"] .status-row-feito { --status-color: #6fb0f0; }
 :root[data-theme="dark"] .status-row-entregue, :root[data-theme="bluedark"] .status-row-entregue { --status-color: #5fcf8e; }
 :root[data-theme="dark"] .status-row-atrasado, :root[data-theme="bluedark"] .status-row-atrasado { --status-color: #f07a6e; }
 .status-row[class] > td, .status-row[class] > td strong, .status-row[class] .status-pill { color: var(--status-color); }
 .status-row[class] .status-pill { background: color-mix(in srgb, var(--status-color) 14%, transparent); }
-.status-row.status-row-cancelado > td, .status-row.status-row-cancelado > td * { font-weight: 800; }
+.status-row.status-row-afazer > td, .status-row.status-row-afazer > td * { font-weight: 800; }
 .status-row-atrasado[class] { background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
 .service-simple-table tr.service-overdue td:first-child { box-shadow: inset 4px 0 0 var(--danger); }
 .service-simple-truncate { max-width: 0; width: 100%; }

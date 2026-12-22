@@ -738,8 +738,8 @@ function isOverdueService(item) {
   return (item.status === "A fazer" || item.status === "Pronto") && serviceAgeHours(item) >= 24;
 }
 
-// Classe de cor da linha nas listas simples (cliente e fornecedor): A fazer laranja,
-// Feito azul, Entregue verde, Cancelado preto em negrito e atrasado vermelho
+// Classe de cor da linha nas listas simples (cliente e fornecedor): A fazer preto em
+// negrito, Feito azul, Entregue verde, Cancelado laranja e atrasado vermelho
 // (o atraso vence a cor do status). Estilo em styles.css (.status-row-*).
 function serviceStatusRowClass(item) {
   if (isOverdueService(item)) return "status-row status-row-atrasado";
@@ -12392,7 +12392,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=291").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=292").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
