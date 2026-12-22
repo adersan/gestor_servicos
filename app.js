@@ -6010,57 +6010,54 @@ function askEntryContinuation() {
   });
 }
 
-document.getElementById("serviceForm").addEventListener("submit", async (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const form = event.currentTarget;
-  syncServiceClientSelection();
-  syncServiceCatalogSelection();
-  if (!form.elements.clientId.value) {
-    showAppAlert("Selecione um cliente válido da lista.", { type: "warning" });
-    form.elements.clientSearch.focus();
-    return;
+// Grava um lancamento de cliente (novo ou editado) a partir de dados ja lidos da tela.
+// Nao toca no formulario: o submit do #serviceForm (vanilla) le os campos e chama isto,
+// e a versao React do dialogo chama a mesma funcao - as regras de complementares,
+// fornecedor, referencia repetida e preservacao de campos na edicao ficam num lugar so.
+// input: { clientId, catalogId, amount, date, status, requestedBy, references (texto digitado,
+//   uma por linha), pendingReferences (lista do "+", so lancamento novo), entryId, sourceRequestId,
+//   additionalServices ([{id?, catalogId, amount}]), supplierSelection (null | lista | {error}),
+//   editSupplierSelections (lista atual de fornecedor ao editar) }
+// onCommitted(): chamado depois de gravar no estado e antes de criar os servicos de fornecedor
+// (o dialogo fecha aqui, mesma ordem de antes).
+// Retorna { ok:false, error, field } (field = nome do campo pra focar) ou
+// { ok:true, existingEntry, savedClientId, createdEntries, createdSupplierEntries, persisted }.
+async function saveServiceEntry(input, { onCommitted } = {}) {
+  const catalogItem = state.catalog.find((item) => item.id === input.catalogId);
+  if (!input.clientId || !state.clients.some((client) => client.id === input.clientId)) {
+    return { ok: false, error: "Selecione um cliente válido da lista.", field: "clientSearch" };
   }
-  if (!form.elements.catalogId.value) {
-    setServiceCatalogError("O serviço é obrigatório. Escolha uma opção válida pelo código ou nome.");
-    form.elements.catalogSearch.focus();
-    return;
+  if (!catalogItem) {
+    return { ok: false, error: "O serviço é obrigatório. Escolha uma opção válida pelo código ou nome.", field: "catalogSearch", kind: "catalog" };
   }
-  setServiceCatalogError();
-  const data = new FormData(form);
-  const catalogItem = state.catalog.find((item) => item.id === data.get("catalogId"));
-  const existingEntry = state.services.find((item) => item.id === data.get("entryId"));
-  const sourceRequest = (state.serviceRequests || []).find((item) => item.id === data.get("sourceRequestId"));
+  const existingEntry = state.services.find((item) => item.id === input.entryId);
+  const sourceRequest = (state.serviceRequests || []).find((item) => item.id === input.sourceRequestId);
+  const additionalServices = input.additionalServices || [];
   const now = new Date().toISOString();
-  const typedReferences = String(data.get("reference") || "")
+  const typedReferences = String(input.references || "")
     .split(/\r?\n/)
     .map((reference) => reference.trim().toUpperCase())
     .filter(Boolean);
   const references = existingEntry
     ? [typedReferences.join(" ")]
-    : [...new Set([...serviceReferenceValues, ...typedReferences])];
+    : [...new Set([...(input.pendingReferences || []), ...typedReferences])];
   const entryReferences = references.length ? references : [""];
-  const supplierSelection = window.supplierModule?.clientEntrySelection();
+  const supplierSelection = input.supplierSelection || null;
   if (supplierSelection?.error) {
-    showAppAlert(supplierSelection.error, { type: "warning" });
-    supplierSelection.field?.focus();
-    return;
+    return { ok: false, error: supplierSelection.error, field: "supplierServiceSearch" };
   }
-  if (form.elements.hasAdditionalServices.checked && !additionalServiceValues.length) {
-    showAppAlert("Adicione pelo menos um serviço complementar ou desmarque a opção.", { type: "warning" });
-    form.elements.additionalCatalogSearch.focus();
-    return;
+  if (input.hasAdditionalServices && !additionalServices.length) {
+    return { ok: false, error: "Adicione pelo menos um serviço complementar ou desmarque a opção.", field: "additionalCatalogSearch" };
   }
-  if (additionalServiceValues.some((service) => service.catalogId === data.get("catalogId"))) {
-    showAppAlert("O serviço principal também está na lista de complementares. Remova-o ou escolha outro serviço.", { type: "warning" });
-    return;
+  if (additionalServices.some((service) => service.catalogId === input.catalogId)) {
+    return { ok: false, error: "O serviço principal também está na lista de complementares. Remova-o ou escolha outro serviço." };
   }
-  const newAdditionalServiceValues = additionalServiceValues.filter((service) => !service.id);
+  const newAdditionalServiceValues = additionalServices.filter((service) => !service.id);
   const serviceDefinitions = [
     {
-      catalogId: data.get("catalogId"),
+      catalogId: input.catalogId,
       description: catalogItem.name,
-      amount: Number(data.get("amount")),
+      amount: Number(input.amount),
       isSecondary: Boolean(existingEntry?.isSecondary)
     },
     ...newAdditionalServiceValues.map((service) => {
@@ -6082,16 +6079,14 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
     const { duplicateReferenceSet, remainingReferences, allowRemoveDuplicates } =
       resolveReferenceDuplicateAction(entryReferences, duplicates, Boolean(existingEntry));
     const action = await confirmHistoricalReferenceReuse(duplicates, { allowRemoveDuplicates });
-    if (action === "cancel") return;
+    if (action === "cancel") return { ok: false, cancelled: true };
     if (action === "remove") {
       finalReferences = remainingReferences;
       showToast(`${duplicateReferenceSet.size} referência(s) duplicada(s) removida(s). Lançando as demais.`);
     }
   }
-  const requestedBy = form.elements.hasRequester.checked
-    ? String(data.get("requestedBy") || "").trim().replace(/\s+/g, " ")
-    : "";
-  if (requestedBy) addClientRequester(data.get("clientId"), requestedBy);
+  const requestedBy = String(input.requestedBy || "").trim().replace(/\s+/g, " ");
+  if (requestedBy) addClientRequester(input.clientId, requestedBy);
   const existingSiblingIds = existingEntry && !existingEntry.isSecondary
     ? new Set(state.services.filter((service) => service.primaryEntryId === existingEntry.id && service.isSecondary).map((service) => service.id))
     : new Set();
@@ -6110,14 +6105,14 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
       const entry = {
         ...preserved,
         id: isPrimary ? primaryEntryId : crypto.randomUUID(),
-        clientId: data.get("clientId"),
+        clientId: input.clientId,
         catalogId: service.catalogId,
-        date: data.get("date"),
+        date: input.date,
         description: service.description,
         requestedBy,
         reference,
         amount: service.amount,
-        status: data.get("status"),
+        status: input.status,
         serviceGroupId,
         primaryEntryId: isPrimary
           ? (existingEntry ? existingEntry.primaryEntryId || "" : "")
@@ -6127,13 +6122,13 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
           ? existingEntry.deliveryCode
           : randomDeliveryCode(),
         confirmationRequestedAt: isPrimary ? existingEntry?.confirmationRequestedAt || null : null,
-        doneAt: ["Pronto", "Entregue"].includes(data.get("status"))
+        doneAt: ["Pronto", "Entregue"].includes(input.status)
           ? (isPrimary ? existingEntry?.doneAt : null) || now
           : null,
-        deliveredAt: data.get("status") === "Entregue"
+        deliveredAt: input.status === "Entregue"
           ? (isPrimary ? existingEntry?.deliveredAt : null) || now
           : null,
-        deliverySource: data.get("status") === "Entregue"
+        deliverySource: input.status === "Entregue"
           ? (isPrimary ? existingEntry?.deliverySource : "") || adminDisplayName()
           : "",
         createdAt: isPrimary ? existingEntry?.createdAt || now : now,
@@ -6147,7 +6142,7 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
   });
   let editedSupplierSelections = [];
   if (existingEntry && !existingEntry.isSecondary) {
-    const keptComplementaryIds = new Set(additionalServiceValues.filter((service) => service.id).map((service) => service.id));
+    const keptComplementaryIds = new Set(additionalServices.filter((service) => service.id).map((service) => service.id));
     const complementaryToRemove = state.services.filter((service) =>
       existingSiblingIds.has(service.id) && !keptComplementaryIds.has(service.id) && !service.billingId);
     if (complementaryToRemove.length) {
@@ -6175,7 +6170,7 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
         entry.updatedAt = now;
       }
     });
-    editedSupplierSelections = window.supplierModule?.currentClientSupplierServiceSelections() || [];
+    editedSupplierSelections = input.editSupplierSelections || [];
     const keptSupplierLinkIds = new Set(editedSupplierSelections.filter((selection) => selection.id).map((selection) => selection.id));
     const supplierLinkIdsToRemove = new Set(
       state.supplierEntries
@@ -6187,15 +6182,13 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
     }
     editedSupplierSelections = editedSupplierSelections.filter((selection) => !selection.id);
   }
-  const savedClientId = data.get("clientId");
   if (sourceRequest && !existingEntry) {
     sourceRequest.status = "Importado";
     sourceRequest.importedEntryIds = createdEntries.map((entry) => entry.id);
     sourceRequest.importedAt = now;
     sourceRequest.updatedAt = now;
   }
-  form.reset();
-  form.closest("dialog").close();
+  onCommitted?.();
   const createdSupplierEntries = !existingEntry
     ? window.supplierModule?.createForClientEntries(createdEntries, supplierSelection) || []
     : (editedSupplierSelections.length
@@ -6220,16 +6213,59 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
       saveState();
     }
   })();
-  if (existingEntry) { await persisted; return; }
+  return { ok: true, existingEntry, savedClientId: input.clientId, createdEntries, createdSupplierEntries, persisted };
+}
 
+// Depois de salvar um lancamento NOVO: oferece envio ao fornecedor e pergunta se continua lancando.
+async function finishNewServiceEntry(result) {
   if (systemSettings.offerSupplierShare !== false) {
-    await window.supplierModule?.offerSupplierRequestShare(createdSupplierEntries);
+    await window.supplierModule?.offerSupplierRequestShare(result.createdSupplierEntries);
   }
-  await persisted;
+  await result.persisted;
   if (systemSettings.askEntryContinuation === false) return;
   const next = await askEntryContinuation();
-  if (next === "same") openEntryForm(null, savedClientId);
+  if (next === "same") openEntryForm(null, result.savedClientId);
   if (next === "other") openEntryForm();
+}
+
+document.getElementById("serviceForm").addEventListener("submit", async (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  syncServiceClientSelection();
+  syncServiceCatalogSelection();
+  setServiceCatalogError();
+  const data = new FormData(form);
+  const result = await saveServiceEntry({
+    clientId: data.get("clientId"),
+    catalogId: data.get("catalogId"),
+    amount: data.get("amount"),
+    date: data.get("date"),
+    status: data.get("status"),
+    requestedBy: form.elements.hasRequester.checked ? data.get("requestedBy") : "",
+    references: data.get("reference"),
+    pendingReferences: serviceReferenceValues,
+    entryId: data.get("entryId"),
+    sourceRequestId: data.get("sourceRequestId"),
+    hasAdditionalServices: form.elements.hasAdditionalServices.checked,
+    additionalServices: additionalServiceValues,
+    supplierSelection: window.supplierModule?.clientEntrySelection(),
+    editSupplierSelections: window.supplierModule?.currentClientSupplierServiceSelections() || []
+  }, {
+    onCommitted: () => {
+      form.reset();
+      form.closest("dialog").close();
+    }
+  });
+  if (!result.ok) {
+    if (result.cancelled) return;
+    if (result.kind === "catalog") setServiceCatalogError(result.error);
+    else showAppAlert(result.error, { type: "warning" });
+    if (result.field) form.elements[result.field]?.focus();
+    return;
+  }
+  if (result.existingEntry) { await result.persisted; return; }
+  await finishNewServiceEntry(result);
 });
 
 document.getElementById("cancelServiceForm").addEventListener("submit", (event) => {
@@ -12392,7 +12428,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=295").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=296").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
