@@ -12,7 +12,7 @@
       if (savedTheme && savedTheme !== "verde") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=178">
+  <link rel="stylesheet" href="styles.css?v=179">
 </head>
 <body class="auth-loading">
   <section id="authScreen" class="auth-screen" aria-live="polite">
@@ -2899,7 +2899,7 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=61"></script>
-  <script src="app.js?v=266"></script>
+  <script src="app.js?v=267"></script>
   <script src="supplier.js?v=78"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=11">
   <script src="react/dashboard.js?v=11"></script>
@@ -2939,6 +2939,21 @@
   <script src="react/help.js?v=1"></script>
   <link rel="stylesheet" href="react/extras.css?v=3">
   <script src="react/extras.js?v=3"></script>
+  <link rel="stylesheet" href="react/serviceEntry.css?v=1">
+  <script src="react/serviceEntry.js?v=1"></script>
+  <div id="rdServiceEntryRoot" class="rd-root"></div>
+  <script>
+    (function () {
+      // "Lancar servico" em React: ligado por padrao (desde 2026-12-22); ?newLancamento=0 volta ao
+      // dialogo antigo naquele aparelho. Quem decide abrir um ou outro e openEntryForm (app.js).
+      var params = new URLSearchParams(location.search);
+      if (params.has("newLancamento")) {
+        localStorage.setItem("gestor-servicos-react-lancamento", params.get("newLancamento") === "0" ? "0" : "1");
+      }
+      var root = document.getElementById("rdServiceEntryRoot");
+      if (root && window.mountReactServiceEntry) window.mountReactServiceEntry(root);
+    })();
+  </script>
   <script>
     (function () {
       var params = new URLSearchParams(location.search);

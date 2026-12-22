@@ -636,9 +636,10 @@ tbody > tr:nth-child(even) { background: var(--zebra-bg); }
 dialog { width: min(92vw, 480px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(0,0,0,.18); }
 dialog::backdrop { background: rgba(12,31,26,.58); backdrop-filter: blur(4px); }
 dialog form { display: grid; gap: 14px; padding: 24px; }
-#serviceDialog { max-height: 92vh; overflow: hidden; }
-#serviceDialog form { max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 82px 0 104px; }
-#serviceDialog input, #serviceDialog select, #serviceDialog textarea, #serviceDialog .checkbox-label { scroll-margin-block: 88px 108px; }
+#serviceDialog, #rdServiceDialog { max-height: 92vh; overflow: hidden; }
+#serviceDialog form, #rdServiceDialog form { max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 82px 0 104px; }
+#serviceDialog input, #serviceDialog select, #serviceDialog textarea, #serviceDialog .checkbox-label,
+#rdServiceDialog input, #rdServiceDialog select, #rdServiceDialog textarea, #rdServiceDialog .checkbox-label { scroll-margin-block: 88px 108px; }
 .notification-dialog { width: min(92vw, 620px); }
 .notification-content { padding: 24px; }
 .notification-daily-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0; }
