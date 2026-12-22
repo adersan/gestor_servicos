@@ -23,7 +23,8 @@
     "build:help": "vite build --config vite.help.config.ts",
     "build:extras": "vite build --config vite.extras.config.ts",
     "build:acompanhamento": "vite build --config vite.acompanhamento.config.ts",
-    "build": "npm run build:dashboard && npm run build:payments && npm run build:billing && npm run build:financeSummary && npm run build:clients && npm run build:catalog && npm run build:services && npm run build:requests && npm run build:supplierRecords && npm run build:supplierEntries && npm run build:supplierAccess && npm run build:supplierPayables && npm run build:supplierPayments && npm run build:supplierDashboard && npm run build:paymentMethods && npm run build:reports && npm run build:settings && npm run build:help && npm run build:extras && npm run build:acompanhamento"
+    "build:fornecedor": "vite build --config vite.fornecedor.config.ts",
+    "build": "npm run build:dashboard && npm run build:payments && npm run build:billing && npm run build:financeSummary && npm run build:clients && npm run build:catalog && npm run build:services && npm run build:requests && npm run build:supplierRecords && npm run build:supplierEntries && npm run build:supplierAccess && npm run build:supplierPayables && npm run build:supplierPayments && npm run build:supplierDashboard && npm run build:paymentMethods && npm run build:reports && npm run build:settings && npm run build:help && npm run build:extras && npm run build:acompanhamento && npm run build:fornecedor"
   },
   "dependencies": {
     "web-push": "^3.6.7"

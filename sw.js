@@ -1,4 +1,4 @@
-const CACHE = "gestor-servicos-v336";
+const CACHE = "gestor-servicos-v337";
 const ASSETS = [
   "./",
   "index.html",
@@ -13,7 +13,7 @@ const ASSETS = [
   "config.js?v=31",
   "auth.js?v=30",
   "data.js?v=61",
-  "app.js?v=262",
+  "app.js?v=263",
   "supplier.js?v=77",
   "react/dashboard.js?v=11",
   "react/dashboard.css?v=11",
@@ -54,10 +54,10 @@ const ASSETS = [
   "react/extras.js?v=3",
   "react/extras.css?v=3",
   "fornecedor.html",
-  "fornecedor.css?v=27",
-  "fornecedor.js?v=31",
-  "react/fornecedor.js?v=1",
-  "react/fornecedor.css?v=1",
+  "fornecedor.css?v=28",
+  "fornecedor.js?v=32",
+  "react/fornecedor.js?v=2",
+  "react/fornecedor.css?v=2",
   "cliente.js?v=34",
   "acompanhamento.html",
   "acompanhamento.css?v=38",

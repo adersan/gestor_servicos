@@ -14,6 +14,12 @@
   const SUPPLIER_IDENTIFIER_KEY = "supplier-access-identifier";
   const SUPPLIER_PASSWORD_KEY = "supplier-access-password";
   const ENTRY_DISPLAY_KEY = "supplier-portal-entry-display";
+  // O portal em React (react/fornecedor.js) e o padrao desde 2026-12-22; este arquivo
+  // virou reserva. Com o React ligado, os listeners/bootstrap abaixo NAO rodam (senao
+  // fariam fetch real por baixo do painel React) - ficam em window.startFornecedorVanilla,
+  // que o script no fim do fornecedor.html chama se o pacote React nao carregar.
+  // Desligar o React num aparelho: abrir o link com ?newFornecedor=0.
+  const fornecedorReactActive = localStorage.getItem("gestor-servicos-react-fornecedor") !== "0";
   const SIMPLE_STATUS_INITIALS = { "A fazer": "AF", "Feito": "F", "Cancelado": "C" };
   let data;
   let search = "";
@@ -571,6 +577,7 @@
     }
   }
 
+  function startVanilla() {
   document.getElementById("entrySearch").addEventListener("input", (event) => {
     search = event.target.value;
     render();
@@ -793,4 +800,8 @@
     message.textContent = error.message || "Não foi possível abrir este acesso.";
     message.classList.add("error");
   });
+  }
+
+  if (fornecedorReactActive) window.startFornecedorVanilla = startVanilla;
+  else startVanilla();
 })();

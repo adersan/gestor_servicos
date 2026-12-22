@@ -5,7 +5,18 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#164f43">
   <title>Portal do fornecedor</title>
-  <link rel="stylesheet" href="fornecedor.css?v=26">
+  <link rel="stylesheet" href="fornecedor.css?v=28">
+  <script>
+    // Sincroniza a flag ANTES do fornecedor.js (vanilla) carregar mais abaixo -
+    // mesma razao do acompanhamento.html: evita fetch duplicado na primeira
+    // visita com ?newFornecedor=1.
+    (function () {
+      var params = new URLSearchParams(location.search);
+      if (params.has("newFornecedor")) {
+        localStorage.setItem("gestor-servicos-react-fornecedor", params.get("newFornecedor") === "1" ? "1" : "0");
+      }
+    })();
+  </script>
 </head>
 <body>
   <header class="portal-header">
@@ -22,6 +33,7 @@
     </div>
   </header>
   <main>
+    <div id="fornecedorVanilla">
     <div id="message" class="message">Carregando informações...</div>
     <section id="accessChoice" class="panel hidden">
       <h2>Como deseja entrar?</h2>
@@ -92,6 +104,8 @@
         <div id="entries" class="entry-list"></div>
       </section>
     </section>
+    </div>
+    <div id="rdFornecedorRoot" class="hidden rd-root"></div>
   </main>
 
   <dialog id="entryDialog" class="entry-dialog">
@@ -173,6 +187,34 @@
     </div>
   </dialog>
 
-  <script src="fornecedor.js?v=30"></script>
+  <script src="fornecedor.js?v=32"></script>
+  <link rel="stylesheet" href="react/fornecedor.css?v=2">
+  <script src="react/fornecedor.js?v=2"></script>
+  <script>
+    (function () {
+      // Portal em React+Tailwind ligado por padrao (desde 2026-12-22); ?newFornecedor=0
+      // volta para o portal antigo naquele aparelho. A flag ja foi sincronizada com a
+      // querystring no <head>. Se o pacote React nao carregar, cai no portal antigo
+      // (window.startFornecedorVanilla, em fornecedor.js) em vez de deixar a pagina vazia.
+      var enabled = localStorage.getItem("gestor-servicos-react-fornecedor") !== "0";
+      var vanilla = document.getElementById("fornecedorVanilla");
+      var root = document.getElementById("rdFornecedorRoot");
+      if (enabled && !window.mountReactFornecedor) {
+        window.startFornecedorVanilla && window.startFornecedorVanilla();
+        return;
+      }
+      if (enabled && vanilla && root) {
+        vanilla.classList.add("hidden");
+        root.classList.remove("hidden");
+        // Cabecalho de marca continua visivel (chrome de pagina), mas a
+        // navegacao de semana/Atualizar/chips de permissao do vanilla ficam
+        // redundantes com a versao propria do painel React abaixo.
+        document.querySelector(".supplier-period-nav")?.classList.add("hidden");
+        document.getElementById("refreshData")?.classList.add("hidden");
+        document.getElementById("permissionSummary")?.classList.add("hidden");
+        window.mountReactFornecedor && window.mountReactFornecedor(root);
+      }
+    })();
+  </script>
 </body>
 </html>

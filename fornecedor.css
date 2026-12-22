@@ -10,6 +10,20 @@
   --red: #a64136;
   --purple: #7251a5;
   --muted: #66756f;
+  /* Pontes extras so para o bundle React (mesmo motivo do acompanhamento.css):
+     src/index.css espera --paper/--danger; tailwind.config.ts usa
+     --surface/--surface-2/--accent/--brand-soft/--brand-ink/--ink/--white -
+     tons escolhidos a partir de cores ja usadas neste arquivo, nao afetam
+     nenhuma regra vanilla existente. */
+  --ink: #18302a;
+  --white: #fff;
+  --danger: var(--red);
+  --paper: #f5f2e9;
+  --surface: #fff;
+  --surface-2: #f8fbf9;
+  --accent: var(--orange);
+  --brand-soft: #eaf7ef;
+  --brand-ink: var(--brand);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -72,7 +86,8 @@ main { max-width: 1120px; margin: auto; padding: 24px 18px 60px; }
 .supplier-simple-table tr:last-child td { border-bottom: 0; }
 .supplier-simple-table tr { cursor: pointer; }
 .supplier-simple-table th { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; background: #f6f8f7; }
-.supplier-simple-table tbody tr:nth-child(even) { background: #f8faf9; }
+/* Zebra em toda lista do portal (inclui a tabela React). */
+tbody > tr:nth-child(even) { background: #eef5f1; }
 .supplier-simple-table th:nth-child(2), .supplier-simple-table td:nth-child(2) { width: 110px; }
 .supplier-simple-table th:nth-child(4), .supplier-simple-table td:nth-child(4) { width: 1%; }
 .supplier-simple-table th:nth-child(5), .supplier-simple-table td:nth-child(5) { width: 1%; }
