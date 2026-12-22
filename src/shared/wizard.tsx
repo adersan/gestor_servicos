@@ -1,0 +1,86 @@
+/**
+ * Pecas do etapa a etapa dos dialogos do admin em React (celular/tablet). Mesmas classes de CSS
+ * do createDialogWizard do app.js (.wizard-progress, .wizard-step, .wizard-choice-btn,
+ * .wizard-nav, .wizard-summary), entao o visual e o mesmo do dialogo antigo.
+ */
+import { forwardRef } from "react";
+
+export const WIZARD_QUERY = "(max-width: 1024px)";
+
+export function isWizardScreen() {
+  return window.matchMedia(WIZARD_QUERY).matches;
+}
+
+// Primeiro campo digitavel da etapa (a data nunca recebe foco sozinha: abriria o seletor nativo).
+export function firstStepField(container: Element): HTMLElement | null {
+  const candidates = container.querySelectorAll<HTMLInputElement>("input, select, textarea");
+  for (const candidate of Array.from(candidates)) {
+    if (["hidden", "date", "checkbox"].includes(candidate.type) || candidate.disabled) continue;
+    if (candidate.closest(".hidden")) continue;
+    return candidate;
+  }
+  return null;
+}
+
+export function WizardProgress({ step, total }: { step: number; total: number }) {
+  return (
+    <div className="wizard-progress">
+      <div className="wizard-progress-track"><div className="wizard-progress-fill" style={{ width: `${(step / total) * 100}%` }} /></div>
+      <span className="wizard-progress-label">Passo {step}</span>
+    </div>
+  );
+}
+
+export function WizardChoice({ options, value, onChoose, columns = 2 }: {
+  options: Array<{ value: string; label: string }>;
+  value: string;
+  onChoose: (value: string) => void;
+  columns?: 2 | 3;
+}) {
+  return (
+    <div className={`wizard-choice${columns === 3 ? " wizard-choice-3" : ""}`}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={`wizard-choice-btn${value === option.value ? " selected" : ""}`}
+          onClick={() => onChoose(option.value)}
+        >{option.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function WizardSummary({ rows }: { rows: Array<[string, string] | null | false> }) {
+  return (
+    <div className="wizard-summary">
+      {rows.filter(Boolean).map((row) => {
+        const [label, value] = row as [string, string];
+        return <div key={label} className="wizard-summary-row"><span className="wizard-summary-label">{label}</span><strong>{value}</strong></div>;
+      })}
+    </div>
+  );
+}
+
+export const WizardNav = forwardRef<HTMLButtonElement, {
+  step: number;
+  total: number;
+  busy?: boolean;
+  lastLabel: string;
+  onBack: () => void;
+  onNext: () => void;
+}>(function WizardNav({ step, total, busy, lastLabel, onBack, onNext }, ref) {
+  return (
+    <div className={`wizard-nav${step === 1 ? " single-button" : ""}`}>
+      {step > 1 && <button type="button" className="secondary" onClick={onBack}>Voltar</button>}
+      <button ref={ref} type="button" className="primary" disabled={busy} onClick={onNext}>
+        {step === total ? (busy ? "Salvando..." : lastLabel) : "Continuar"}
+      </button>
+    </div>
+  );
+});
+
+export function stepClass(wizard: boolean, number: number, current: number) {
+  if (!wizard) return {};
+  return { className: number === current ? "wizard-step" : "wizard-step hidden", "data-step": number };
+}

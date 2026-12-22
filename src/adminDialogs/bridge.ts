@@ -1,0 +1,79 @@
+/**
+ * Ponte tipada dos dialogos do admin em React com o app.js. A gravacao e sempre a do app.js
+ * (savePayment etc.); aqui so leitura de estado e rotulos/buscas, iguais as do vanilla.
+ */
+import type { Client } from "@/types/global";
+
+export interface PaymentRecord {
+  id: string;
+  clientId: string;
+  billingId?: string | null;
+  date: string;
+  amount: number;
+  method?: string;
+  note?: string;
+}
+
+export interface BillingRecord {
+  id: string;
+  clientId: string;
+  startDate: string;
+  endDate: string;
+}
+
+export interface PaymentMethodRecord { id: string; name: string; active?: boolean }
+
+export interface PaymentInput {
+  paymentId: string;
+  billingId: string;
+  clientId: string;
+  date: string;
+  amount: string;
+  method: string;
+  note: string;
+}
+
+export type SaveResult = { ok: true } | { ok: false; error: string; field?: string };
+
+interface AdminState {
+  clients: Client[];
+  paymentMethods: PaymentMethodRecord[];
+}
+
+interface Bridge {
+  getAppState: () => unknown;
+  clientById: (id: string) => Client | undefined;
+  clientOptionLabel: (client?: Client | null) => string;
+  uniqueClientMatch: (value: string) => Client | null;
+  itemByExactLabel: <T extends { name: string; code?: string }>(items: T[], value: string, label: (item: T) => string) => T | undefined;
+  matchesSearch: (search: string, ...values: unknown[]) => boolean;
+  localDateKey: (date: Date) => string;
+  formatDate: (value: string) => string;
+  showAppAlert: (message: string, opts?: { type?: "success" | "warning" | "error" | "info" }) => void;
+  savePayment: (input: PaymentInput, opts: { onCommitted?: () => void }) => SaveResult;
+  paymentBillingHintFor: (clientId: string) => { billingId: string; text: string };
+  paymentPresetBillingHint: (billing: BillingRecord) => string;
+  billingOpenAmount: (billing: BillingRecord) => number;
+}
+
+export const app = window as unknown as Window & Bridge;
+
+export function adminState(): AdminState {
+  return app.getAppState() as unknown as AdminState;
+}
+
+const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+export const formatMoney = (value: number) => money.format(Number(value || 0));
+
+// Mesma busca de cliente dos dialogos antigos: rotulo exato ou um unico nome que contenha o texto.
+export function findClient(value: string): Client | null {
+  const { clients } = adminState();
+  return app.itemByExactLabel(clients, value, app.clientOptionLabel) || app.uniqueClientMatch(value) || null;
+}
+
+export function warnAmbiguousClient(value: string) {
+  const search = value.trim();
+  if (search && adminState().clients.filter((client) => app.matchesSearch(search, client.name)).length > 1) {
+    app.showAppAlert("Vários clientes encontrados. Digite mais letras do nome.", { type: "warning" });
+  }
+}

@@ -3018,18 +3018,28 @@ function syncPaymentClientSelection() {
 function updatePaymentBillingHint(client) {
   const form = document.getElementById("paymentForm");
   const hint = document.getElementById("paymentBillingHint");
-  if (!client) {
-    form.elements.billingId.value = "";
-    hint.textContent = "";
-    hint.classList.add("hidden");
-    return;
-  }
-  const billing = latestOpenBillingFor(client.id);
-  form.elements.billingId.value = billing?.id || "";
-  hint.classList.remove("hidden");
-  hint.textContent = billing
-    ? `Cliente com ${billingNumberLabel(billing) || "cobrança"} em aberto (${formatDate(billing.startDate)} a ${formatDate(billing.endDate)}). Saldo atual: ${money.format(billingOpenAmount(billing))}. Este pagamento será vinculado a ela.`
-    : "Cliente sem cobrança em aberto. Este pagamento ficará como crédito para a próxima cobrança.";
+  const result = paymentBillingHintFor(client?.id || "");
+  form.elements.billingId.value = result.billingId;
+  hint.textContent = result.text;
+  hint.classList.toggle("hidden", !result.text);
+}
+
+// Cobranca a que um pagamento NOVO deste cliente sera vinculado (a ultima com saldo) e o aviso
+// exibido no dialogo. Usado pelo dialogo antigo e pelo React (src/adminDialogs).
+function paymentBillingHintFor(clientId) {
+  if (!clientId) return { billingId: "", text: "" };
+  const billing = latestOpenBillingFor(clientId);
+  return {
+    billingId: billing?.id || "",
+    text: billing
+      ? `Cliente com ${billingNumberLabel(billing) || "cobrança"} em aberto (${formatDate(billing.startDate)} a ${formatDate(billing.endDate)}). Saldo atual: ${money.format(billingOpenAmount(billing))}. Este pagamento será vinculado a ela.`
+      : "Cliente sem cobrança em aberto. Este pagamento ficará como crédito para a próxima cobrança."
+  };
+}
+
+// Aviso de quando o pagamento parte de uma cobranca especifica (Baixa parcial/Quitar).
+function paymentPresetBillingHint(billing) {
+  return `Cobrança de ${formatDate(billing.startDate)} a ${formatDate(billing.endDate)}. Saldo atual: ${money.format(billingOpenAmount(billing))}.`;
 }
 
 function syncBillingClientSelection() {
@@ -4302,7 +4312,19 @@ function createDialogWizard(config) {
   return { activate, isActive, goToStep, getCurrentStep: () => currentStep, renderPicker };
 }
 
+// "Registrar pagamento" em React (src/adminDialogs): ligado por padrao para todos desde 2026-12-22
+// (desktop = formulario completo, celular/tablet = etapa a etapa); ?newPagamento=0 volta a este
+// dialogo naquele aparelho. Sem o pacote React carregado, cai aqui tambem.
+function reactPaymentEnabled() {
+  return localStorage.getItem("gestor-servicos-react-pagamento") !== "0"
+    && typeof window.openReactPayment === "function";
+}
+
 function openPaymentForm(item = null, billing = null, mode = "partial") {
+  if (reactPaymentEnabled()) {
+    window.openReactPayment(item, billing, mode);
+    return;
+  }
   const form = document.getElementById("paymentForm");
   form.reset();
   form.elements.paymentId.value = item?.id || "";
@@ -4317,7 +4339,7 @@ function openPaymentForm(item = null, billing = null, mode = "partial") {
   form.elements.note.value = item?.note || "";
   const hint = document.getElementById("paymentBillingHint");
   if (billing) {
-    hint.textContent = `Cobrança de ${formatDate(billing.startDate)} a ${formatDate(billing.endDate)}. Saldo atual: ${money.format(billingOpenAmount(billing))}.`;
+    hint.textContent = paymentPresetBillingHint(billing);
     hint.classList.remove("hidden");
   } else if (item) {
     hint.textContent = "";
@@ -6432,28 +6454,22 @@ document.getElementById("paymentLinkForm").addEventListener("submit", async (eve
   }
 });
 
-document.getElementById("paymentForm").addEventListener("submit", (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const form = event.currentTarget;
-  syncPaymentClientSelection();
-  if (!form.elements.clientId.value) {
-    showAppAlert("Selecione um cliente válido da lista.", { type: "warning" });
-    form.elements.clientSearch.focus();
-    return;
-  }
-  const data = new FormData(event.currentTarget);
-  const existingPayment = state.payments.find((item) => item.id === data.get("paymentId"));
+// Gravacao do pagamento (dialogo antigo e React em src/adminDialogs). Recebe os dados ja lidos
+// do formulario; devolve { ok:false, error, field } ou { ok:true }. Pagamento acima do saldo da
+// cobranca vinculada aplica o devido e gera um credito com a diferenca.
+function savePayment(input, { onCommitted } = {}) {
+  const clientId = input.clientId || "";
+  if (!clientById(clientId)) return { ok: false, error: "Selecione um cliente válido da lista.", field: "clientSearch" };
+  const existingPayment = state.payments.find((item) => item.id === input.paymentId);
   const now = new Date().toISOString();
-  const billingId = data.get("billingId") || existingPayment?.billingId || null;
-  const amount = Number(data.get("amount"));
+  const billingId = input.billingId || existingPayment?.billingId || null;
+  const amount = Number(input.amount);
   const linkedBilling = state.billings.find((item) => item.id === billingId);
   let appliedAmount = amount;
   let creditAmount = 0;
   if (linkedBilling) {
-    if (data.get("clientId") !== linkedBilling.clientId) {
-      showAppAlert("O cliente do pagamento deve ser o mesmo da cobrança.", { type: "warning" });
-      return;
+    if (clientId !== linkedBilling.clientId) {
+      return { ok: false, error: "O cliente do pagamento deve ser o mesmo da cobrança.", field: "clientSearch" };
     }
     const available = billingOpenAmount(linkedBilling) + Number(existingPayment?.amount || 0);
     if (amount > available + 0.001) {
@@ -6462,13 +6478,13 @@ document.getElementById("paymentForm").addEventListener("submit", (event) => {
     }
   }
   const payment = {
-    id: data.get("paymentId") || crypto.randomUUID(),
-    clientId: data.get("clientId"),
+    id: input.paymentId || crypto.randomUUID(),
+    clientId,
     billingId,
-    date: data.get("date"),
+    date: input.date,
     amount: appliedAmount,
-    method: data.get("method"),
-    note: data.get("note"),
+    method: input.method || "",
+    note: input.note || "",
     externalPaymentId: existingPayment?.externalPaymentId || "",
     paymentSource: existingPayment?.paymentSource || "Manual",
     createdAt: existingPayment?.createdAt || now,
@@ -6494,8 +6510,7 @@ document.getElementById("paymentForm").addEventListener("submit", (event) => {
     });
   }
   updateBillingStatuses();
-  event.currentTarget.reset();
-  event.currentTarget.closest("dialog").close();
+  onCommitted?.();
   saveState();
   showAppAlert(
     creditAmount > 0.001
@@ -6503,6 +6518,32 @@ document.getElementById("paymentForm").addEventListener("submit", (event) => {
       : (isNewPayment ? "Pagamento cadastrado com sucesso." : "Pagamento atualizado com sucesso."),
     { type: "success" }
   );
+  return { ok: true };
+}
+
+document.getElementById("paymentForm").addEventListener("submit", (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  syncPaymentClientSelection();
+  const result = savePayment({
+    paymentId: form.elements.paymentId.value,
+    billingId: form.elements.billingId.value,
+    clientId: form.elements.clientId.value,
+    date: form.elements.date.value,
+    amount: form.elements.amount.value,
+    method: form.elements.method.value,
+    note: form.elements.note.value
+  }, {
+    onCommitted: () => {
+      form.reset();
+      form.closest("dialog").close();
+    }
+  });
+  if (!result.ok) {
+    showAppAlert(result.error, { type: "warning" });
+    if (result.field) form.elements[result.field]?.focus();
+  }
 });
 
 document.getElementById("paymentMethodForm").addEventListener("submit", (event) => {
@@ -12440,7 +12481,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=298").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=299").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

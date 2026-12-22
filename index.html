@@ -2899,7 +2899,7 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=61"></script>
-  <script src="app.js?v=268"></script>
+  <script src="app.js?v=269"></script>
   <script src="supplier.js?v=78"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=11">
   <script src="react/dashboard.js?v=11"></script>
@@ -2952,6 +2952,21 @@
       }
       var root = document.getElementById("rdServiceEntryRoot");
       if (root && window.mountReactServiceEntry) window.mountReactServiceEntry(root);
+    })();
+  </script>
+  <link rel="stylesheet" href="react/adminDialogs.css?v=1">
+  <script src="react/adminDialogs.js?v=1"></script>
+  <div id="rdAdminDialogsRoot" class="rd-root"></div>
+  <script>
+    (function () {
+      // Dialogos do admin em React (src/adminDialogs), ligados por padrao. Cada um tem a propria
+      // chave para voltar ao antigo naquele aparelho: ?newPagamento=0 (Registrar pagamento).
+      var params = new URLSearchParams(location.search);
+      if (params.has("newPagamento")) {
+        localStorage.setItem("gestor-servicos-react-pagamento", params.get("newPagamento") === "0" ? "0" : "1");
+      }
+      var root = document.getElementById("rdAdminDialogsRoot");
+      if (root && window.mountReactAdminDialogs) window.mountReactAdminDialogs(root);
     })();
   </script>
   <script>
