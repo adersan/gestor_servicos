@@ -373,9 +373,10 @@
   function supplierEntrySimpleRowMarkup(item, selectionActive) {
     const statusClass = normalized(item.status).replace(/\s/g, "-");
     const statusInitial = SUPPLIER_ENTRY_SIMPLE_STATUS_INITIALS[item.status] || item.status;
-    return `<tr data-view-supplier-entry="${item.id}">
+    return `<tr class="${serviceStatusRowClass(item)}" data-view-supplier-entry="${item.id}">
       <td>${shortDateFormat.format(new Date(`${item.date}T00:00:00Z`))}</td>
       <td><strong>${escapeHtml(item.reference || "Sem referência")}</strong></td>
+      <td class="service-simple-client">${escapeHtml(clientById(item.clientId)?.name || "")}</td>
       <td>${escapeHtml(supplierById(item.supplierId)?.name || "")}</td>
       <td class="service-simple-truncate">${escapeHtml(item.description)}</td>
       <td><span class="status status-${statusClass} service-simple-full">${escapeHtml(item.status)}</span><span class="status status-${statusClass} service-simple-compact">${escapeHtml(statusInitial)}</span></td>
@@ -476,7 +477,7 @@
       ? empty()
       : supplierEntryDisplayMode === "simple"
       ? `<div class="service-simple-wrap"><table class="service-simple-table">
-          <thead><tr><th>Data</th><th><span class="service-simple-full">Referência</span><span class="service-simple-compact">REF</span></th><th>Fornecedor</th><th>Serviço</th><th>Status</th><th>Valor</th>${selectionActive ? `<th><input type="checkbox" data-select-all-supplier-entries aria-label="Selecionar todos"></th>` : ""}</tr></thead>
+          <thead><tr><th>Data</th><th><span class="service-simple-full">Referência</span><span class="service-simple-compact">REF</span></th><th>Cliente</th><th>Fornecedor</th><th>Serviço</th><th>Status</th><th>Valor</th>${selectionActive ? `<th><input type="checkbox" data-select-all-supplier-entries aria-label="Selecionar todos"></th>` : ""}</tr></thead>
           <tbody>${entries.map((item) => supplierEntrySimpleRowMarkup(item, selectionActive)).join("")}</tbody>
         </table></div>`
       : entries.map(supplierEntryItemMarkup).join("");

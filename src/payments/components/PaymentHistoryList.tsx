@@ -17,7 +17,7 @@ export function PaymentHistoryList({ payments }: { payments: Payment[] }) {
         <h3 className="text-sm font-semibold text-brand-ink">Pagamentos registrados</h3>
       </div>
       {payments.length ? (
-        <div className="flex max-h-[496px] flex-col divide-y divide-border overflow-y-auto">
+        <div className="zebra-list flex max-h-[496px] flex-col divide-y divide-border overflow-y-auto">
           {payments.map((payment) => {
             const client = window.clientById(payment.clientId);
             return (
@@ -25,7 +25,7 @@ export function PaymentHistoryList({ payments }: { payments: Payment[] }) {
                 key={payment.id}
                 type="button"
                 onClick={() => window.openPaymentDetail(payment)}
-                className="flex items-center gap-3 py-2.5 text-left text-sm transition-colors hover:bg-surface-2"
+                className="flex items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm transition-colors hover:bg-[var(--brand-soft)]"
               >
                 <AvatarInitials name={client?.name ?? "?"} />
                 <div className="min-w-0 flex-1">

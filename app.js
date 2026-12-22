@@ -738,6 +738,15 @@ function isOverdueService(item) {
   return (item.status === "A fazer" || item.status === "Pronto") && serviceAgeHours(item) >= 24;
 }
 
+// Classe de cor da linha nas listas simples (cliente e fornecedor): A fazer laranja,
+// Feito azul, Entregue verde, Cancelado preto em negrito e atrasado vermelho
+// (o atraso vence a cor do status). Estilo em styles.css (.status-row-*).
+function serviceStatusRowClass(item) {
+  if (isOverdueService(item)) return "status-row status-row-atrasado";
+  const key = { "A fazer": "afazer", "Pronto": "feito", "Feito": "feito", "Entregue": "entregue", "Cancelado": "cancelado" }[item.status];
+  return key ? `status-row status-row-${key}` : "status-row";
+}
+
 // Diferente de isOverdueService (atraso por horas, qualquer semana): aqui o criterio e
 // ter ficado pra tras de uma virada de periodo (semana/mes) - servico ainda nao entregue
 // cuja data e anterior ao periodo operacional atual, mesmo que tenha poucas horas.
@@ -2041,7 +2050,7 @@ function renderServices() {
     const statusClass = primary.status.toLowerCase().replace(" ", "-");
     const statusLabel = serviceStatusLabel(primary.status);
     const statusInitial = SERVICE_SIMPLE_STATUS_INITIALS[primary.status] || statusLabel;
-    return `<tr class="${isOverdueService(primary) ? "service-overdue" : ""}" data-view-entry-group="${primary.id}">
+    return `<tr class="${isOverdueService(primary) ? "service-overdue " : ""}${serviceStatusRowClass(primary)}" data-view-entry-group="${primary.id}">
       <td>${shortDateFormat.format(new Date(`${primary.date}T00:00:00Z`))}</td>
       <td><strong class="ref-${statusClass}">${escapeHtml(primary.reference || "Sem referência")}</strong></td>
       <td class="service-simple-client">${escapeHtml(clientById(primary.clientId)?.name || "")}</td>
@@ -12383,7 +12392,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=290").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=291").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

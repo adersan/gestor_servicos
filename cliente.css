@@ -615,3 +615,6 @@
     break-inside: avoid;
   }
 }
+
+/* Zebra nas tabelas do portal de cobranca. */
+tbody > tr:nth-child(even) { background: #eef5f1; }

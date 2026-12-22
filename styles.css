@@ -452,10 +452,30 @@ input[type="date"] { -webkit-appearance: none; appearance: none; border-radius: 
 .service-simple-table th, .service-simple-table td { padding: 10px 12px; overflow: hidden; border-bottom: 1px solid var(--line); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .service-simple-table tr:last-child td { border-bottom: 0; }
 .service-simple-table th { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; background: var(--surface-2); }
-.service-simple-table tbody tr:nth-child(even) { background: var(--surface-2); }
+.service-simple-table tbody tr:nth-child(even) { background: var(--zebra-bg); }
 .service-simple-table tbody tr[data-view-entry-group], .service-simple-table tbody tr[data-view-supplier-entry] { cursor: pointer; }
 .service-simple-table tbody tr[data-view-entry-group]:hover, .service-simple-table tbody tr[data-view-supplier-entry]:hover { background: var(--brand-soft); }
 .service-simple-table tbody tr.service-overdue { background: #fdeceb; }
+/* Zebra em toda lista do painel (tabelas e listas marcadas com .zebra-list). */
+:root { --zebra-bg: color-mix(in srgb, var(--brand-soft) 50%, var(--surface)); }
+tbody > tr:nth-child(even) { background: var(--zebra-bg); }
+.zebra-list > :nth-child(even) { background: var(--zebra-bg); }
+/* Cor por status nas listas simples de lancamentos (serviceStatusRowClass em app.js).
+   [class] so sobe a especificidade para vencer as classes de texto do React (.rd-root .text-ink). */
+.status-row { --status-color: transparent; }
+.status-row-afazer { --status-color: #c2610c; }
+.status-row-feito { --status-color: #1768ad; }
+.status-row-entregue { --status-color: #117440; }
+.status-row-cancelado { --status-color: var(--ink); }
+.status-row-atrasado { --status-color: var(--danger); }
+:root[data-theme="dark"] .status-row-afazer, :root[data-theme="bluedark"] .status-row-afazer { --status-color: #f0a04b; }
+:root[data-theme="dark"] .status-row-feito, :root[data-theme="bluedark"] .status-row-feito { --status-color: #6fb0f0; }
+:root[data-theme="dark"] .status-row-entregue, :root[data-theme="bluedark"] .status-row-entregue { --status-color: #5fcf8e; }
+:root[data-theme="dark"] .status-row-atrasado, :root[data-theme="bluedark"] .status-row-atrasado { --status-color: #f07a6e; }
+.status-row[class] > td, .status-row[class] > td strong, .status-row[class] .status-pill { color: var(--status-color); }
+.status-row[class] .status-pill { background: color-mix(in srgb, var(--status-color) 14%, transparent); }
+.status-row.status-row-cancelado > td, .status-row.status-row-cancelado > td * { font-weight: 800; }
+.status-row-atrasado[class] { background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
 .service-simple-table tr.service-overdue td:first-child { box-shadow: inset 4px 0 0 var(--danger); }
 .service-simple-truncate { max-width: 0; width: 100%; }
 .service-simple-amount { font-weight: 800; text-align: right; }
@@ -702,7 +722,7 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 750; }
 .catalog-table-wrap.scroll-8 .catalog-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 .catalog-table-wrap.scroll-8 .catalog-table tfoot td { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); border-bottom: 0; }
 .payment-history-table tbody tr { cursor: pointer; }
-.payment-history-table tbody tr:nth-child(even) { background: var(--surface-2); }
+.payment-history-table tbody tr:nth-child(even) { background: var(--zebra-bg); }
 .payment-history-table tbody tr:hover { background: var(--surface-3); }
 .payment-history-table tr.selected-row { background: var(--brand-soft) !important; }
 .payment-history-table td.amount { font-weight: 800; }
@@ -1136,7 +1156,7 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 750; }
 .supplier-services-table-wrap { max-height: 60vh; overflow-y: auto; }
 .supplier-services-table th, .supplier-services-table td { padding: 8px 12px; font-size: 13px; }
 .supplier-services-table tbody tr { cursor: pointer; }
-.supplier-services-table tbody tr:nth-child(even) { background: var(--surface-2); }
+.supplier-services-table tbody tr:nth-child(even) { background: var(--zebra-bg); }
 .supplier-services-table tbody tr:hover { background: #eef6f1; }
 .supplier-services-table td:first-child, .supplier-services-table th:first-child { width: 34px; }
 .supplier-report-header { display: flex; justify-content: space-between; gap: 20px; padding: 24px; border-radius: 16px; background: var(--brand); color: #fff; }

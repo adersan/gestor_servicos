@@ -51,22 +51,19 @@ export function ServiceSimpleTable({
         <tbody className="divide-y divide-border">
           {groups.map(({ primary, complementary }) => {
             const total = [primary, ...complementary].reduce((sum, item) => sum + Number(item.amount), 0);
-            const overdue = window.isOverdueService(primary);
             const fullServiceLabel = `${primary.description}${complementary.length ? ` + ${complementary.length} complementar(es)` : ""}`;
             return (
               <tr
                 key={primary.id}
                 onClick={() => window.openServiceQuickView(primary.id)}
-                className={`cursor-pointer border-l-4 hover:bg-surface-3 ${
-                  overdue ? "border-l-[var(--danger)] bg-[var(--danger-10)]" : "border-l-transparent odd:bg-surface even:bg-surface-2/40"
-                }`}
+                className={`cursor-pointer border-l-4 border-l-[var(--status-color)] hover:bg-[var(--brand-soft)] ${window.serviceStatusRowClass(primary)}`}
               >
                 <td className="whitespace-nowrap px-4 py-3">{shortDateFormat.format(new Date(`${primary.date}T00:00:00Z`))}</td>
                 <td className="whitespace-nowrap px-4 py-3 font-semibold text-ink">{primary.reference || "Sem referência"}</td>
                 <td className="px-4 py-3 text-ink">{window.clientById(primary.clientId)?.name || ""}</td>
                 <td className="px-4 py-3 text-ink">{fullServiceLabel}</td>
                 <td className="whitespace-nowrap px-4 py-3">
-                  <span className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink">
+                  <span className="status-pill inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold">
                     {window.serviceStatusLabel(primary.status)}
                   </span>
                 </td>

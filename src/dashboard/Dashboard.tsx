@@ -89,7 +89,7 @@ export function Dashboard() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5 lg:flex-nowrap">
-            <HeroAction icon={ClipboardPlus} iconClass="bg-sky-500/15 text-sky-600" label="Lançar serviço" data-dialog="serviceDialog" />
+            <HeroAction icon={ClipboardPlus} iconClass="bg-sky-500/15 text-sky-600" label="Lançar serviço" data-open-view="services" />
             <HeroAction icon={Truck} iconClass="bg-violet-500/15 text-violet-600" label="Fornecedores" data-open-view="suppliers" />
             <HeroAction icon={Wallet} iconClass="bg-emerald-500/15 text-emerald-600" label="Financeiro" data-open-view="payments" />
           </div>

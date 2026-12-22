@@ -30,7 +30,7 @@ export function CatalogTable({ items, priceTableNames }: { items: CatalogItem[];
         </thead>
         <tbody className="divide-y divide-border">
           {items.map((item) => (
-            <tr key={item.id} className="odd:bg-surface even:bg-surface-2/40">
+            <tr key={item.id}>
               <td className="px-4 py-3 font-semibold text-ink">
                 {item.code ? `${item.code} - ${item.name}` : item.name}
               </td>

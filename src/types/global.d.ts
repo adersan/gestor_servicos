@@ -333,6 +333,7 @@ declare global {
     previousBalanceFor: (clientId: string, startFilter: string) => number;
     billingFrequencyLabel: (frequency: string) => string;
     isOverdueService: (item: ServiceEntry) => boolean;
+    serviceStatusRowClass: (item: { status: string; date: string; createdAt?: string }) => string;
     isServicePendingBacklog: (item: ServiceEntry, cutoffDate: string) => boolean;
     serviceAgeHours: (item: ServiceEntry) => number;
     formatServiceAge: (item: ServiceEntry) => string;
