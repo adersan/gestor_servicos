@@ -5482,6 +5482,9 @@ document.addEventListener("click", async (event) => {
       document.getElementById("priceTableDialogTitle").textContent = "Nova tabela";
       document.getElementById("priceTableDialog").showModal();
     }
+    else if ((dialogButton.dataset.dialog === "billingDialog" || dialogButton.dataset.dialog === "billingBatchDialog") && reactBillingEnabled()) {
+      window.openReactBilling(dialogButton.dataset.dialog === "billingBatchDialog");
+    }
     else {
       setDefaultDates();
       if (dialogButton.dataset.dialog === "billingDialog") {
@@ -6634,38 +6637,27 @@ document.getElementById("trackingForm").addEventListener("submit", async (event)
   }
 });
 
-document.getElementById("billingForm").addEventListener("submit", async (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const form = event.currentTarget;
-  if (form.dataset.submitting === "1") return;
-  form.dataset.submitting = "1";
-  const wizardNextButton = document.getElementById("billingWizardNav")?.querySelector("[data-wizard-next]");
-  if (wizardNextButton) wizardNextButton.disabled = true;
-  const releaseSubmitGuard = () => {
-    form.dataset.submitting = "";
-    if (wizardNextButton) wizardNextButton.disabled = false;
-  };
-  syncBillingClientSelection();
-  if (!form.elements.clientId.value) {
-    showAppAlert("Selecione um cliente válido da lista.", { type: "warning" });
-    form.elements.clientSearch.focus();
-    releaseSubmitGuard();
-    return;
-  }
-  const dialog = form.closest("dialog");
-  const submitButton = event.submitter;
-  const data = new FormData(form);
-  const clientId = data.get("clientId");
-  const startDate = data.get("startDate");
-  const endDate = data.get("endDate");
+// "Gerar cobranca" e "Gerar cobrancas em lote" em React (src/adminDialogs): ligados por padrao para
+// todos desde 2026-12-22 (desktop = formulario completo, celular/tablet = etapa a etapa);
+// ?newCobranca=0 volta aos dialogos antigos naquele aparelho. Sem o pacote React, cai nos antigos.
+function reactBillingEnabled() {
+  return localStorage.getItem("gestor-servicos-react-cobranca") !== "0"
+    && typeof window.openReactBilling === "function";
+}
+
+// Gravacao de "Fechar periodo" (dialogo antigo e React em src/adminDialogs). Recebe os dados ja
+// lidos: { clientId, startDate, endDate, paymentMethodIds, cardSurcharge, historyEnabled }.
+// Devolve { ok:false, error, field } (nada gravado), { ok:false, cancelled:true } (desistiu no aviso
+// de "A fazer"), { ok:false, failed:true } (erro ao gravar, ja desfeito e avisado) ou { ok:true }.
+// onWorking: chamado quando comeca a gravar (para o botao mostrar "Gerando acesso...").
+// onCommitted: chamado quando deu certo, antes do render/aviso (para fechar o dialogo).
+async function generateBilling(input, { onWorking, onCommitted } = {}) {
+  const clientId = input.clientId || "";
+  if (!clientById(clientId)) return { ok: false, error: "Selecione um cliente válido da lista.", field: "clientSearch" };
+  const { startDate, endDate } = input;
   const billingId = crypto.randomUUID();
-  const paymentMethodIds = data.getAll("paymentMethodId");
-  if (!paymentMethodIds.length) {
-    showAppAlert("Selecione pelo menos uma forma de pagamento.", { type: "warning" });
-    releaseSubmitGuard();
-    return;
-  }
+  const paymentMethodIds = [...(input.paymentMethodIds || [])];
+  if (!paymentMethodIds.length) return { ok: false, error: "Selecione pelo menos uma forma de pagamento." };
   const services = state.services.filter((item) =>
     !item.billingId && item.status !== "Cancelado"
     && item.clientId === clientId && item.date >= startDate && item.date <= endDate);
@@ -6683,7 +6675,7 @@ document.getElementById("billingForm").addEventListener("submit", async (event) 
     const confirmed = await showAppConfirm(
       `Existem ${pendingServices.length} serviço(s) ainda marcados como "A fazer":\n\n${names}\n\nOK: gerar a cobrança mesmo assim.\nCancelar: voltar e atualizar os status.`
     );
-    if (!confirmed) { releaseSubmitGuard(); return; }
+    if (!confirmed) return { ok: false, cancelled: true };
   }
 
   const billing = {
@@ -6708,15 +6700,14 @@ document.getElementById("billingForm").addEventListener("submit", async (event) 
     paymentMethods: state.paymentMethods
       .filter((method) => paymentMethodIds.includes(method.id))
       .map((method) => ({ ...method })),
-    cardSurchargePercent: data.get("cardSurcharge") === "on" ? 8 : 0,
-    historyEnabled: data.get("historyEnabled") === "on",
+    cardSurchargePercent: input.cardSurcharge ? 8 : 0,
+    historyEnabled: Boolean(input.historyEnabled),
     sendHistory: [],
     createdAt: new Date().toISOString()
   };
   state.billings.push(billing);
 
-  submitButton.disabled = true;
-  submitButton.textContent = "Gerando acesso...";
+  onWorking?.();
   let persisted = false;
   try {
     await (window.dataStore.saveNow?.(state) || window.dataStore.upsertState(state));
@@ -6729,10 +6720,10 @@ document.getElementById("billingForm").addEventListener("submit", async (event) 
     services.forEach((item) => { item.billingId = billingId; });
     await (window.dataStore.saveNow?.(state) || window.dataStore.upsertState(state));
     persisted = true;
-    form.reset();
-    dialog.close();
+    onCommitted?.();
     render();
     showAppAlert(`Cobrança criada.\n\nIdentificador: ${billing.identifier}\nSenha: ${billing.password}\n\nA senha será exibida somente agora. O relatório compartilhado não inclui esses dados.`, { type: "success" });
+    return { ok: true };
   } catch (error) {
     console.error(error);
     if (!persisted) {
@@ -6748,50 +6739,27 @@ document.getElementById("billingForm").addEventListener("submit", async (event) 
     }
     showAppAlert(error.message, { type: "error" });
     render();
-  } finally {
-    submitButton.disabled = false;
-    submitButton.textContent = "Fechar período";
-    releaseSubmitGuard();
+    return { ok: false, failed: true };
   }
-});
+}
 
-document.getElementById("billingBatchForm").addEventListener("submit", async (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const form = event.currentTarget;
-  if (form.dataset.submitting === "1") return;
-  form.dataset.submitting = "1";
-  const wizardNextButton = document.getElementById("billingBatchWizardNav")?.querySelector("[data-wizard-next]");
-  if (wizardNextButton) wizardNextButton.disabled = true;
-  const releaseSubmitGuard = () => {
-    form.dataset.submitting = "";
-    if (wizardNextButton) wizardNextButton.disabled = false;
-  };
-  const dialog = form.closest("dialog");
-  const submitButton = event.submitter;
-  const data = new FormData(form);
-  const startDate = data.get("startDate");
-  const endDate = data.get("endDate");
-  const paymentMethodIds = data.getAll("paymentMethodId");
-  if (!paymentMethodIds.length) {
-    showAppAlert("Selecione pelo menos uma forma de pagamento.", { type: "warning" });
-    releaseSubmitGuard();
-    return;
-  }
+// Gravacao de "Gerar para todos" (dialogo antigo e React). Recebe
+// { startDate, endDate, paymentMethodIds, cardSurcharge, historyEnabled }; mesmo retorno de
+// generateBilling.
+async function generateBillingBatch(input, { onWorking, onCommitted } = {}) {
+  const { startDate, endDate } = input;
+  const paymentMethodIds = [...(input.paymentMethodIds || [])];
+  if (!paymentMethodIds.length) return { ok: false, error: "Selecione pelo menos uma forma de pagamento." };
 
   const eligibleServices = state.services.filter((item) =>
     !item.billingId && item.status !== "Cancelado"
     && item.date >= startDate && item.date <= endDate
   );
   const clientIds = [...new Set(eligibleServices.map((item) => item.clientId))];
-  if (!clientIds.length) {
-    showAppAlert("Nenhum cliente possui serviços pendentes de cobrança neste período.", { type: "warning" });
-    releaseSubmitGuard();
-    return;
-  }
+  if (!clientIds.length) return { ok: false, error: "Nenhum cliente possui serviços pendentes de cobrança neste período." };
   const pendingCount = eligibleServices.filter((item) => item.status === "A fazer").length;
   const warning = pendingCount ? `\n\nAtenção: ${pendingCount} serviço(s) ainda estão marcados como A fazer.` : "";
-  if (!(await showAppConfirm(`Gerar ${clientIds.length} cobrança(s), uma para cada cliente com serviços no período?${warning}`))) { releaseSubmitGuard(); return; }
+  if (!(await showAppConfirm(`Gerar ${clientIds.length} cobrança(s), uma para cada cliente com serviços no período?${warning}`))) return { ok: false, cancelled: true };
 
   const stateBeforeBatch = typeof structuredClone === "function"
     ? structuredClone(state)
@@ -6799,7 +6767,7 @@ document.getElementById("billingBatchForm").addEventListener("submit", async (ev
   const selectedMethods = state.paymentMethods
     .filter((method) => paymentMethodIds.includes(method.id))
     .map((method) => ({ ...method }));
-  const cardSurchargePercent = data.get("cardSurcharge") === "on" ? 8 : 0;
+  const cardSurchargePercent = input.cardSurcharge ? 8 : 0;
   let nextBatchBillingNumber = nextBillingNumber();
   const drafts = clientIds.map((clientId, index) => {
     const services = eligibleServices.filter((item) => item.clientId === clientId);
@@ -6813,14 +6781,13 @@ document.getElementById("billingBatchForm").addEventListener("submit", async (ev
       calculationVersion: 2, identifier: "", password: "", status: "Aberta", active: true,
       paymentMethodIds, paymentMethods: selectedMethods.map((method) => ({ ...method })),
       cardSurchargePercent,
-      historyEnabled: data.get("historyEnabled") === "on", sendHistory: [],
+      historyEnabled: Boolean(input.historyEnabled), sendHistory: [],
       createdAt: new Date(Date.now() + index).toISOString()
     };
     return { billing, services, payments };
   });
 
-  submitButton.disabled = true;
-  submitButton.textContent = "Criando cobrancas...";
+  onWorking?.();
   try {
     state.billings.push(...drafts.map((draft) => draft.billing));
     await (window.dataStore.saveNow?.(state) || window.dataStore.upsertState(state));
@@ -6841,11 +6808,11 @@ document.getElementById("billingBatchForm").addEventListener("submit", async (ev
       }
     }
     await (window.dataStore.saveNow?.(state) || window.dataStore.upsertState(state));
-    form.reset();
-    dialog.close();
+    onCommitted?.();
     render();
     const successCount = drafts.length - failures.length;
     showAppAlert(`${successCount} cobrança(s) gerada(s) com sucesso.${failures.length ? `\n\nFalhas:\n${failures.join("\n")}` : ""}`, { type: "success" });
+    return { ok: true };
   } catch (error) {
     console.error(error);
     state = stateBeforeBatch;
@@ -6856,12 +6823,62 @@ document.getElementById("billingBatchForm").addEventListener("submit", async (ev
     }
     render();
     showAppAlert(`Não foi possível concluir o fechamento em lote. ${error.message}`, { type: "error" });
-  } finally {
-    submitButton.disabled = false;
-    submitButton.textContent = "Gerar para todos";
-    releaseSubmitGuard();
+    return { ok: false, failed: true };
   }
+}
+
+// Formulario antigo: trava contra clique repetido, le os campos e chama a gravacao.
+function wireBillingForm(formId, navId, idleLabel, workingLabel, generate, readInput) {
+  document.getElementById(formId).addEventListener("submit", async (event) => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (form.dataset.submitting === "1") return;
+    form.dataset.submitting = "1";
+    const wizardNextButton = document.getElementById(navId)?.querySelector("[data-wizard-next]");
+    if (wizardNextButton) wizardNextButton.disabled = true;
+    const submitButton = event.submitter || form.querySelector('button[value="default"]');
+    const dialog = form.closest("dialog");
+    try {
+      const result = await generate(readInput(form), {
+        onWorking: () => {
+          submitButton.disabled = true;
+          submitButton.textContent = workingLabel;
+        },
+        onCommitted: () => {
+          form.reset();
+          dialog.close();
+        }
+      });
+      if (!result.ok && result.error) {
+        showAppAlert(result.error, { type: "warning" });
+        if (result.field) form.elements[result.field]?.focus();
+      }
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = idleLabel;
+      form.dataset.submitting = "";
+      if (wizardNextButton) wizardNextButton.disabled = false;
+    }
+  });
+}
+
+function readBillingFormCommon(form) {
+  const data = new FormData(form);
+  return {
+    startDate: data.get("startDate"),
+    endDate: data.get("endDate"),
+    paymentMethodIds: data.getAll("paymentMethodId"),
+    cardSurcharge: data.get("cardSurcharge") === "on",
+    historyEnabled: data.get("historyEnabled") === "on"
+  };
+}
+
+wireBillingForm("billingForm", "billingWizardNav", "Fechar período", "Gerando acesso...", generateBilling, (form) => {
+  syncBillingClientSelection();
+  return { clientId: form.elements.clientId.value, ...readBillingFormCommon(form) };
 });
+wireBillingForm("billingBatchForm", "billingBatchWizardNav", "Gerar para todos", "Criando cobranças...", generateBillingBatch, readBillingFormCommon);
 
 document.getElementById("whatsappForm").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -12481,7 +12498,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=299").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=300").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

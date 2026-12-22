@@ -21,7 +21,22 @@ export interface BillingRecord {
   endDate: string;
 }
 
-export interface PaymentMethodRecord { id: string; name: string; active?: boolean }
+export interface PaymentMethodRecord { id: string; name: string; type?: string; active?: boolean }
+
+export interface BillingInput {
+  clientId?: string;
+  startDate: string;
+  endDate: string;
+  paymentMethodIds: string[];
+  cardSurcharge: boolean;
+  historyEnabled: boolean;
+}
+
+export type GenerateResult =
+  | { ok: true }
+  | { ok: false; error?: string; field?: string; cancelled?: boolean; failed?: boolean };
+
+export interface GenerateOptions { onWorking?: () => void; onCommitted?: () => void }
 
 export interface PaymentInput {
   paymentId: string;
@@ -54,6 +69,9 @@ interface Bridge {
   paymentBillingHintFor: (clientId: string) => { billingId: string; text: string };
   paymentPresetBillingHint: (billing: BillingRecord) => string;
   billingOpenAmount: (billing: BillingRecord) => number;
+  generateBilling: (input: BillingInput, opts: GenerateOptions) => Promise<GenerateResult>;
+  generateBillingBatch: (input: BillingInput, opts: GenerateOptions) => Promise<GenerateResult>;
+  currentOperationalWeek: () => { startDate: string; endDate: string };
 }
 
 export const app = window as unknown as Window & Bridge;

@@ -22,6 +22,17 @@ export function firstStepField(container: Element): HTMLElement | null {
   return null;
 }
 
+// Enter no desktop, igual ao Enter generico dos dialogos antigos (app.js, document keydown):
+// vai para o proximo campo visivel (pulando o campo "date") e, no ultimo, envia o formulario.
+export function focusNextFormField(form: HTMLFormElement, target: HTMLElement) {
+  const fields = Array.from(form.querySelectorAll<HTMLInputElement>("input, select, textarea"))
+    .filter((field) => !field.disabled && field.type !== "hidden" && field.offsetParent !== null);
+  const index = fields.indexOf(target as HTMLInputElement);
+  const next = index < 0 ? null : fields.slice(index + 1).find((field) => field.name !== "date");
+  if (next) next.focus();
+  else form.requestSubmit();
+}
+
 export function WizardProgress({ step, total }: { step: number; total: number }) {
   return (
     <div className="wizard-progress">
@@ -66,15 +77,16 @@ export const WizardNav = forwardRef<HTMLButtonElement, {
   step: number;
   total: number;
   busy?: boolean;
+  busyLabel?: string;
   lastLabel: string;
   onBack: () => void;
   onNext: () => void;
-}>(function WizardNav({ step, total, busy, lastLabel, onBack, onNext }, ref) {
+}>(function WizardNav({ step, total, busy, busyLabel = "Salvando...", lastLabel, onBack, onNext }, ref) {
   return (
     <div className={`wizard-nav${step === 1 ? " single-button" : ""}`}>
       {step > 1 && <button type="button" className="secondary" onClick={onBack}>Voltar</button>}
       <button ref={ref} type="button" className="primary" disabled={busy} onClick={onNext}>
-        {step === total ? (busy ? "Salvando..." : lastLabel) : "Continuar"}
+        {step === total ? (busy ? busyLabel : lastLabel) : "Continuar"}
       </button>
     </div>
   );

@@ -7,17 +7,23 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import type { BillingRecord, PaymentRecord } from "@/adminDialogs/bridge";
+import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
 import "@/index.css";
 
 function AdminDialogsHost() {
   const [payment, setPayment] = useState<PaymentOpenArgs | null>(null);
+  const [billing, setBilling] = useState<BillingOpenArgs | null>(null);
   useEffect(() => {
     // Chamado por openPaymentForm (app.js).
     window.openReactPayment = (item = null, billing = null, mode = "partial") => {
       setPayment({ key: Date.now(), item: item || null, billing: billing || null, mode: mode || "partial" });
     };
-    return () => { delete window.openReactPayment; };
+    // Chamado pelos botoes "Gerar cobranca"/"Gerar todas" (data-dialog, app.js).
+    window.openReactBilling = (batch = false) => {
+      setBilling({ key: Date.now(), batch: Boolean(batch) });
+    };
+    return () => { delete window.openReactPayment; delete window.openReactBilling; };
   }, []);
   return (
     <>
@@ -26,6 +32,13 @@ function AdminDialogsHost() {
           key={payment.key}
           args={payment}
           onClosed={() => setPayment((current) => (current?.key === payment.key ? null : current))}
+        />
+      )}
+      {billing && (
+        <BillingDialog
+          key={billing.key}
+          args={billing}
+          onClosed={() => setBilling((current) => (current?.key === billing.key ? null : current))}
         />
       )}
     </>
@@ -39,6 +52,7 @@ window.mountReactAdminDialogs = (root: HTMLElement) => {
 declare global {
   interface Window {
     openReactPayment?: (item?: PaymentRecord | null, billing?: BillingRecord | null, mode?: string) => void;
+    openReactBilling?: (batch?: boolean) => void;
     mountReactAdminDialogs?: (root: HTMLElement) => void;
   }
 }
