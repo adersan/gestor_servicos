@@ -1,3 +1,7 @@
+/* Pontes para o pacote React (src/cliente): o styles.css ja define --ink/--brand/--surface etc.;
+   faltam so as cores de status usadas pelos componentes compartilhados com o acompanhamento. */
+:root { --orange:#a45b10; --blue:#1768ad; --green:#117440; }
+
 .client-portal {
   min-height: 100vh;
   background: #f4f2ea;

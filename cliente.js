@@ -760,172 +760,191 @@ async function loginFromAutomaticLink() {
   }
 }
 
-document.getElementById("clientLoginForm").addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" || event.shiftKey) return;
-  if (event.target.name === "identifier") {
+// Portal em React ligado por padrao (desde 2026-12-22); ?newCliente=0 volta a
+// este portal naquele aparelho. Com o React ligado, nada abaixo roda: fica em
+// window.startClienteVanilla, que o fim do cliente.html chama so se o pacote
+// React nao carregar.
+const clienteReactActive = localStorage.getItem("gestor-servicos-react-cliente") !== "0";
+
+function startVanilla() {
+  document.getElementById("clientLoginForm").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey) return;
+    if (event.target.name === "identifier") {
+      event.preventDefault();
+      event.currentTarget.elements.password.focus();
+    }
+  });
+
+  document.getElementById("clientLoginForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    event.currentTarget.elements.password.focus();
-  }
-});
-
-document.getElementById("clientLoginForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = event.submitter;
-  const error = document.getElementById("loginError");
-  const data = new FormData(event.currentTarget);
-  error.textContent = "";
-  button.disabled = true;
-  button.textContent = "Entrando...";
-  try {
-    const result = await request("client-login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        identifier: data.get("identifier"),
-        password: data.get("password")
-      })
-    });
-    sessionStorage.setItem(tokenKey, result.token);
-    await loadStatement();
+    const button = event.submitter;
+    const error = document.getElementById("loginError");
+    const data = new FormData(event.currentTarget);
     error.textContent = "";
-  } catch (requestError) {
-    error.textContent = requestError.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Entrar";
-  }
-});
-
-document.getElementById("logoutButton").addEventListener("click", () => {
-  sessionStorage.removeItem(tokenKey);
-  location.reload();
-});
-document.getElementById("refreshClientButton").addEventListener("click", refreshClientPortal);
-document.getElementById("printButton").addEventListener("click", downloadStatementPdf);
-document.getElementById("clientPortalNav").addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-client-view]");
-  if (!button || !portalData) return;
-  if (button.dataset.clientView === "billing"
-      && currentStatement?.billing.id !== portalData.accessBillingId) {
-    await loadStatement(portalData.accessBillingId);
-    return;
-  }
-  selectView(button.dataset.clientView);
-});
-document.getElementById("statementContent").addEventListener("click", async (event) => {
-  const addRequesterButton = event.target.closest("[data-add-client-requester]");
-  if (addRequesterButton) {
-    const form = addRequesterButton.closest("#clientRequestForm");
-    if (form) await addClientRequesterFromPortal(form);
-    return;
-  }
-  const copyPixButton = event.target.closest("[data-copy-pix]");
-  if (copyPixButton) {
-    const value = copyPixButton.dataset.copyPix;
+    button.disabled = true;
+    button.textContent = "Entrando...";
     try {
-      await navigator.clipboard.writeText(value);
-    } catch {
-      const field = document.createElement("textarea");
-      field.value = value;
-      document.body.appendChild(field);
-      field.select();
-      document.execCommand("copy");
-      field.remove();
-    }
-    copyPixButton.textContent = "Chave copiada";
-    setTimeout(() => { copyPixButton.textContent = "Copiar chave PIX"; }, 1800);
-    return;
-  }
-  const historyButton = event.target.closest("[data-open-history]");
-  if (historyButton) await loadStatement(historyButton.dataset.openHistory);
-  const payWithCardButton = event.target.closest("[data-pay-with-card]");
-  if (payWithCardButton) {
-    const token = sessionStorage.getItem(tokenKey);
-    const message = document.getElementById("cardPaymentMessage");
-    payWithCardButton.disabled = true;
-    message.textContent = "Abrindo pagamento...";
-    try {
-      const result = await request("client-payment-preference", {
+      const result = await request("client-login", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ billingId: payWithCardButton.dataset.payWithCard })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: data.get("identifier"),
+          password: data.get("password")
+        })
       });
-      window.location.href = result.initPoint;
-    } catch (error) {
-      message.textContent = error.message;
-      payWithCardButton.disabled = false;
+      sessionStorage.setItem(tokenKey, result.token);
+      await loadStatement();
+      error.textContent = "";
+    } catch (requestError) {
+      error.textContent = requestError.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = "Entrar";
     }
-  }
-});
-document.getElementById("statementContent").addEventListener("change", (event) => {
-  if (activeView === "current-services") renderCurrentServices(portalData);
-  if (currentStatement && (event.target.id === "statementRequesterFilter" || event.target.id === "statementServiceSort")) renderStatement(currentStatement);
-  if (activeView === "history") renderHistory(portalData);
-  if (activeView === "request") {
-    const form = document.getElementById("clientRequestForm");
-    if (form) {
-      const service = (portalData.requestServices || []).find((item) => item.id === form.elements.serviceId.value);
-      form.elements.amount.value = money.format(Number(service?.amount || 0));
-    }
-  }
-});
-document.getElementById("statementContent").addEventListener("keydown", advanceClientRequestField);
-document.getElementById("statementContent").addEventListener("submit", async (event) => {
-  if (event.target.id !== "clientRequestForm") return;
-  event.preventDefault();
-  await submitClientRequest(event.target);
-});
+  });
 
-function announcePaymentReturn(status) {
-  const message = document.getElementById("paymentReturnMessage");
-  if (!message) return;
-  const texts = {
-    success: "Pagamento aprovado! Atualizando o saldo...",
-    pending: "Pagamento em processamento. O saldo pode levar alguns instantes para atualizar.",
-    failure: "Pagamento não aprovado. Você pode tentar novamente."
-  };
-  const text = texts[status];
-  if (!text) return;
-  message.textContent = text;
-  message.classList.remove("hidden");
-  if (status !== "failure") setTimeout(() => refreshClientPortal(), 3000);
+  document.getElementById("logoutButton").addEventListener("click", () => {
+    sessionStorage.removeItem(tokenKey);
+    location.reload();
+  });
+  document.getElementById("refreshClientButton").addEventListener("click", refreshClientPortal);
+  document.getElementById("printButton").addEventListener("click", downloadStatementPdf);
+  document.getElementById("clientPortalNav").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-client-view]");
+    if (!button || !portalData) return;
+    if (button.dataset.clientView === "billing"
+        && currentStatement?.billing.id !== portalData.accessBillingId) {
+      await loadStatement(portalData.accessBillingId);
+      return;
+    }
+    selectView(button.dataset.clientView);
+  });
+  document.getElementById("statementContent").addEventListener("click", async (event) => {
+    const addRequesterButton = event.target.closest("[data-add-client-requester]");
+    if (addRequesterButton) {
+      const form = addRequesterButton.closest("#clientRequestForm");
+      if (form) await addClientRequesterFromPortal(form);
+      return;
+    }
+    const copyPixButton = event.target.closest("[data-copy-pix]");
+    if (copyPixButton) {
+      const value = copyPixButton.dataset.copyPix;
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        const field = document.createElement("textarea");
+        field.value = value;
+        document.body.appendChild(field);
+        field.select();
+        document.execCommand("copy");
+        field.remove();
+      }
+      copyPixButton.textContent = "Chave copiada";
+      setTimeout(() => { copyPixButton.textContent = "Copiar chave PIX"; }, 1800);
+      return;
+    }
+    const historyButton = event.target.closest("[data-open-history]");
+    if (historyButton) await loadStatement(historyButton.dataset.openHistory);
+    const payWithCardButton = event.target.closest("[data-pay-with-card]");
+    if (payWithCardButton) {
+      const token = sessionStorage.getItem(tokenKey);
+      const message = document.getElementById("cardPaymentMessage");
+      payWithCardButton.disabled = true;
+      message.textContent = "Abrindo pagamento...";
+      try {
+        const result = await request("client-payment-preference", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ billingId: payWithCardButton.dataset.payWithCard })
+        });
+        window.location.href = result.initPoint;
+      } catch (error) {
+        message.textContent = error.message;
+        payWithCardButton.disabled = false;
+      }
+    }
+  });
+  document.getElementById("statementContent").addEventListener("change", (event) => {
+    if (activeView === "current-services") renderCurrentServices(portalData);
+    if (currentStatement && (event.target.id === "statementRequesterFilter" || event.target.id === "statementServiceSort")) renderStatement(currentStatement);
+    if (activeView === "history") renderHistory(portalData);
+    if (activeView === "request") {
+      const form = document.getElementById("clientRequestForm");
+      if (form) {
+        const service = (portalData.requestServices || []).find((item) => item.id === form.elements.serviceId.value);
+        form.elements.amount.value = money.format(Number(service?.amount || 0));
+      }
+    }
+  });
+  document.getElementById("statementContent").addEventListener("keydown", advanceClientRequestField);
+  document.getElementById("statementContent").addEventListener("submit", async (event) => {
+    if (event.target.id !== "clientRequestForm") return;
+    event.preventDefault();
+    await submitClientRequest(event.target);
+  });
+
+  function announcePaymentReturn(status) {
+    const message = document.getElementById("paymentReturnMessage");
+    if (!message) return;
+    const texts = {
+      success: "Pagamento aprovado! Atualizando o saldo...",
+      pending: "Pagamento em processamento. O saldo pode levar alguns instantes para atualizar.",
+      failure: "Pagamento não aprovado. Você pode tentar novamente."
+    };
+    const text = texts[status];
+    if (!text) return;
+    message.textContent = text;
+    message.classList.remove("hidden");
+    if (status !== "failure") setTimeout(() => refreshClientPortal(), 3000);
+  }
+
+  function showStandalonePaymentReturn(status) {
+    const texts = {
+      success: { title: "Pagamento confirmado", text: "Recebemos seu pagamento com sucesso. Obrigado! Você já pode fechar esta janela." },
+      pending: { title: "Pagamento em processamento", text: "Seu pagamento está sendo processado. A confirmação pode levar alguns instantes; você já pode fechar esta janela." },
+      failure: { title: "Pagamento não aprovado", text: "Não foi possível concluir o pagamento. Tente novamente ou fale com quem enviou o link." }
+    };
+    const content = texts[status];
+    if (!content) return;
+    document.getElementById("loginPanel").classList.add("hidden");
+    document.getElementById("paymentConfirmationTitle").textContent = content.title;
+    document.getElementById("paymentConfirmationText").textContent = content.text;
+    document.getElementById("paymentConfirmationPanel").classList.remove("hidden");
+  }
+
+  const paymentReturnStatus = new URLSearchParams(location.search).get("payment");
+  if (paymentReturnStatus) history.replaceState({}, "", `${location.pathname}${location.hash}`);
+
+  loginFromAutomaticLink().then((loggedIn) => {
+    if (!loggedIn) {
+      loadStatement().then((loaded) => {
+        if (loaded && paymentReturnStatus) announcePaymentReturn(paymentReturnStatus);
+        else if (!loaded && paymentReturnStatus) showStandalonePaymentReturn(paymentReturnStatus);
+      }).catch((error) => {
+        document.getElementById("loginError").textContent = error.message;
+        if (paymentReturnStatus) showStandalonePaymentReturn(paymentReturnStatus);
+      });
+    } else if (paymentReturnStatus) {
+      announcePaymentReturn(paymentReturnStatus);
+    }
+  });
+  // Voltar do Mercado Pago pelo "voltar" do navegador restaura a pagina do cache
+  // com o botao de pagamento ainda desativado - destrava.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    document.querySelectorAll("[data-pay-with-card]").forEach((button) => { button.disabled = false; });
+    const message = document.getElementById("cardPaymentMessage");
+    if (message) message.textContent = "";
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshClientPortal();
+  });
+  setInterval(() => {
+    if (document.hidden) return;
+    refreshClientPortal();
+  }, 20000);
 }
 
-function showStandalonePaymentReturn(status) {
-  const texts = {
-    success: { title: "Pagamento confirmado", text: "Recebemos seu pagamento com sucesso. Obrigado! Você já pode fechar esta janela." },
-    pending: { title: "Pagamento em processamento", text: "Seu pagamento está sendo processado. A confirmação pode levar alguns instantes; você já pode fechar esta janela." },
-    failure: { title: "Pagamento não aprovado", text: "Não foi possível concluir o pagamento. Tente novamente ou fale com quem enviou o link." }
-  };
-  const content = texts[status];
-  if (!content) return;
-  document.getElementById("loginPanel").classList.add("hidden");
-  document.getElementById("paymentConfirmationTitle").textContent = content.title;
-  document.getElementById("paymentConfirmationText").textContent = content.text;
-  document.getElementById("paymentConfirmationPanel").classList.remove("hidden");
-}
-
-const paymentReturnStatus = new URLSearchParams(location.search).get("payment");
-if (paymentReturnStatus) history.replaceState({}, "", `${location.pathname}${location.hash}`);
-
-loginFromAutomaticLink().then((loggedIn) => {
-  if (!loggedIn) {
-    loadStatement().then((loaded) => {
-      if (loaded && paymentReturnStatus) announcePaymentReturn(paymentReturnStatus);
-      else if (!loaded && paymentReturnStatus) showStandalonePaymentReturn(paymentReturnStatus);
-    }).catch((error) => {
-      document.getElementById("loginError").textContent = error.message;
-      if (paymentReturnStatus) showStandalonePaymentReturn(paymentReturnStatus);
-    });
-  } else if (paymentReturnStatus) {
-    announcePaymentReturn(paymentReturnStatus);
-  }
-});
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") refreshClientPortal();
-});
-setInterval(() => {
-  if (document.hidden) return;
-  refreshClientPortal();
-}, 20000);
+if (clienteReactActive) window.startClienteVanilla = startVanilla;
+else startVanilla();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js?v=73").then((registration) => registration.update());

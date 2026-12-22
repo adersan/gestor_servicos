@@ -413,6 +413,7 @@ declare global {
     mountReactHelp?: (root: HTMLElement) => void;
     mountReactExtras?: (root: HTMLElement) => void;
     mountReactAcompanhamento?: (root: HTMLElement) => void;
+    mountReactCliente?: (root: HTMLElement) => void;
     mountReactFornecedor?: (root: HTMLElement) => void;
     extrasSyncToolOptionsVisibility?: () => void;
 

@@ -6,7 +6,16 @@
   <meta name="theme-color" content="#164f43">
   <title>Área do cliente | Gestor de Serviços</title>
   <link rel="stylesheet" href="styles.css?v=130">
-  <link rel="stylesheet" href="cliente.css?v=26">
+  <link rel="stylesheet" href="cliente.css?v=27">
+  <script>
+    // Sincroniza a flag antes do cliente.js carregar (?newCliente=0 volta ao portal antigo).
+    (function () {
+      var params = new URLSearchParams(location.search);
+      if (params.has("newCliente")) {
+        localStorage.setItem("gestor-servicos-react-cliente", params.get("newCliente") === "0" ? "0" : "1");
+      }
+    })();
+  </script>
 </head>
 <body class="client-portal">
   <header class="client-header">
@@ -21,6 +30,7 @@
   </header>
 
   <main class="client-main">
+    <div id="clienteVanilla">
     <section id="loginPanel" class="client-login card">
       <span class="eyebrow">Acesso temporário</span>
       <h2>Consulte sua cobrança</h2>
@@ -59,8 +69,31 @@
       </nav>
       <div id="statementContent"></div>
     </section>
+    </div>
+    <div id="rdClienteRoot" class="hidden rd-root"></div>
   </main>
 
-  <script src="cliente.js?v=34"></script>
+  <script src="cliente.js?v=35"></script>
+  <link rel="stylesheet" href="react/cliente.css?v=1">
+  <script src="react/cliente.js?v=1"></script>
+  <script>
+    (function () {
+      // Portal de cobranca em React ligado por padrao (desde 2026-12-22);
+      // ?newCliente=0 volta ao portal antigo naquele aparelho. Se o pacote React
+      // nao carregar, cai no portal antigo em vez de pagina vazia.
+      var enabled = localStorage.getItem("gestor-servicos-react-cliente") !== "0";
+      var vanilla = document.getElementById("clienteVanilla");
+      var root = document.getElementById("rdClienteRoot");
+      if (enabled && !window.mountReactCliente) {
+        window.startClienteVanilla && window.startClienteVanilla();
+        return;
+      }
+      if (enabled && vanilla && root) {
+        vanilla.classList.add("hidden");
+        root.classList.remove("hidden");
+        window.mountReactCliente(root);
+      }
+    })();
+  </script>
 </body>
 </html>
