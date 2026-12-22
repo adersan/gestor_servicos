@@ -1257,11 +1257,11 @@ kbd { display: inline-block; min-width: 28px; padding: 5px 7px; border: 1px soli
   .service-quick-view-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   dialog .dialog-heading { position: sticky; top: 0; z-index: 4; margin: 0 -14px 2px; padding: 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
   dialog .dialog-heading h2 { font-size: 23px; }
-  #serviceDialog .dialog-heading-actions { gap: 6px; }
-  #serviceDialog .dialog-heading-actions .secondary { padding: 9px 10px; font-size: 11px; }
+  #serviceDialog .dialog-heading-actions, #rdServiceDialog .dialog-heading-actions { gap: 6px; }
+  #serviceDialog .dialog-heading-actions .secondary, #rdServiceDialog .dialog-heading-actions .secondary { padding: 9px 10px; font-size: 11px; }
   #signatureDialog .signature-tab { padding: 7px 12px; font-size: 12px; }
   .signature-models-bar { gap: 14px; }
-  #serviceDialog label { gap: 5px; }
+  #serviceDialog label, #rdServiceDialog label { gap: 5px; }
   .service-status-dates { font-size: 10px; }
   .supplier-request-share-content { padding: 16px; }
   dialog .dialog-actions, dialog .dialog-form-actions {

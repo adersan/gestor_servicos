@@ -3527,13 +3527,12 @@ function openServiceDeletion(entry) {
   document.getElementById("deleteServiceDialog").showModal();
 }
 
-// "Lancar servico" em React (src/serviceEntry): ligado por padrao no desktop desde 2026-12-22;
-// ?newLancamento=0 volta a este dialogo naquele aparelho. Celular/tablet continua aqui (etapa a etapa)
-// ate a versao React do etapa a etapa ficar pronta. Sem o pacote React carregado, cai aqui tambem.
+// "Lancar servico" em React (src/serviceEntry): ligado por padrao para todos desde 2026-12-22
+// (desktop = formulario completo, celular/tablet = etapa a etapa); ?newLancamento=0 volta a este
+// dialogo naquele aparelho. Sem o pacote React carregado, cai aqui tambem.
 function reactServiceEntryEnabled() {
   return localStorage.getItem("gestor-servicos-react-lancamento") !== "0"
-    && typeof window.openReactServiceEntry === "function"
-    && !window.matchMedia("(max-width: 1024px)").matches;
+    && typeof window.openReactServiceEntry === "function";
 }
 
 function openEntryForm(item = null, preferredClientId = "", request = null) {
@@ -12441,7 +12440,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=297").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=298").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

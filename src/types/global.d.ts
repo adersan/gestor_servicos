@@ -435,6 +435,8 @@ declare global {
       SUPPLIER_ENTRY_STATUS_NEXT_TARGETS: Record<string, string[]>;
       SUPPLIER_ENTRY_BULK_STATUS_LABELS: Record<string, string>;
       SUPPLIER_ENTRY_SIMPLE_STATUS_INITIALS: Record<string, string>;
+      pickerSuppliers: () => Array<{ id: string; label: string }>;
+      pickerServicesForSupplier: (supplierId: string) => Array<{ id: string; label: string }>;
     };
   }
 }

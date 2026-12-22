@@ -94,7 +94,11 @@ interface Bridge {
   saveServiceEntry: (input: SaveInput, opts: { onCommitted?: () => void }) => Promise<SaveResult>;
   finishNewServiceEntry: (result: SaveResult) => Promise<void>;
   importClientRequest: (requestId: string) => void;
+  formatDate: (value: string) => string;
+  catalogUsagePickerItems: (excludeId?: string) => PickerItem[];
 }
+
+export interface PickerItem { id: string; label: string }
 
 export const app = window as unknown as Window & Bridge;
 
