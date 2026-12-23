@@ -2899,8 +2899,8 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=61"></script>
-  <script src="app.js?v=272"></script>
-  <script src="supplier.js?v=78"></script>
+  <script src="app.js?v=273"></script>
+  <script src="supplier.js?v=79"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=11">
   <script src="react/dashboard.js?v=11"></script>
   <link rel="stylesheet" href="react/payments.css?v=4">
@@ -2954,17 +2954,17 @@
       if (root && window.mountReactServiceEntry) window.mountReactServiceEntry(root);
     })();
   </script>
-  <link rel="stylesheet" href="react/adminDialogs.css?v=4">
-  <script src="react/adminDialogs.js?v=4"></script>
+  <link rel="stylesheet" href="react/adminDialogs.css?v=5">
+  <script src="react/adminDialogs.js?v=5"></script>
   <div id="rdAdminDialogsRoot" class="rd-root"></div>
   <script>
     (function () {
       // Dialogos do admin em React (src/adminDialogs), ligados por padrao. Cada um tem a propria
       // chave para voltar ao antigo naquele aparelho: ?newPagamento=0 (Registrar pagamento),
       // ?newCobranca=0 (Gerar cobranca e Gerar cobrancas em lote), ?newCadastroCliente=0 (cadastro de cliente),
-      // ?newCadastroServico=0 (cadastro de servico).
+      // ?newCadastroServico=0 (cadastro de servico), ?newLancamentoFornecedor=0 (lancamento do fornecedor).
       var params = new URLSearchParams(location.search);
-      [["newPagamento", "pagamento"], ["newCobranca", "cobranca"], ["newCadastroCliente", "cadastro-cliente"], ["newCadastroServico", "cadastro-servico"]].forEach(function (pair) {
+      [["newPagamento", "pagamento"], ["newCobranca", "cobranca"], ["newCadastroCliente", "cadastro-cliente"], ["newCadastroServico", "cadastro-servico"], ["newLancamentoFornecedor", "lancamento-fornecedor"]].forEach(function (pair) {
         if (params.has(pair[0])) {
           localStorage.setItem("gestor-servicos-react-" + pair[1], params.get(pair[0]) === "0" ? "0" : "1");
         }

@@ -1225,7 +1225,19 @@
       });
   }
 
+  // Lancamento do fornecedor em React (src/adminDialogs): ligado por padrao para todos desde
+  // 2026-12-22 (desktop = formulario completo, celular/tablet = etapa a etapa);
+  // ?newLancamentoFornecedor=0 volta a este dialogo naquele aparelho. Sem o pacote React, cai aqui.
+  function reactSupplierEntryEnabled() {
+    return localStorage.getItem("gestor-servicos-react-lancamento-fornecedor") !== "0"
+      && typeof window.openReactSupplierEntry === "function";
+  }
+
   function openSupplierEntry(item) {
+    if (reactSupplierEntryEnabled()) {
+      window.openReactSupplierEntry(item || null);
+      return;
+    }
     const form = byId("supplierEntryForm");
     form.reset();
     fillSelects();
@@ -1851,6 +1863,36 @@
     showAppAlert(isNewSupplierService ? "Serviço do fornecedor cadastrado com sucesso." : "Serviço do fornecedor atualizado com sucesso.", { type: "success" });
   });
 
+  // Gravacao do lancamento do fornecedor (dialogo antigo e React em src/adminDialogs). Recebe
+  // { id, supplierId, supplierServiceId, clientId, clientServiceEntryId, date, reference, amount,
+  // status, notes } ja lidos; devolve { ok:false, error, field } ou { ok:true } depois de tentar
+  // sincronizar. onCommitted roda logo depois de gravar no estado (para fechar o dialogo).
+  async function saveSupplierEntry(input, { onCommitted } = {}) {
+    if (!supplierById(input.supplierId)) return { ok: false, error: "Selecione um fornecedor válido da lista.", field: "supplierSearch" };
+    const service = supplierServiceById(input.supplierServiceId);
+    if (!service || service.supplierId !== input.supplierId) return { ok: false, error: "Selecione um serviço válido da lista.", field: "supplierServiceSearch" };
+    const existing = state.supplierEntries.find((entry) => entry.id === input.id);
+    const now = new Date().toISOString();
+    const status = input.status;
+    const item = { id: input.id || crypto.randomUUID(), supplierId: input.supplierId, supplierServiceId: input.supplierServiceId, clientId: input.clientId || null, clientServiceEntryId: input.clientServiceEntryId || null, payableId: existing?.payableId || null, date: input.date, description: service?.name || "", reference: String(input.reference || "").trim(), amount: Number(input.amount), status, source: existing?.source || (input.clientId ? "Cliente" : "Direto"), notes: String(input.notes || "").trim(), lastChangedBy: "Administrador", doneAt: ["Feito", "Entregue"].includes(status) ? existing?.doneAt || now : null, deliveredAt: status === "Entregue" ? existing?.deliveredAt || now : null, createdAt: existing?.createdAt || now, updatedAt: now };
+    if (existing && item.clientServiceEntryId && item.reference !== (existing.reference || "")) {
+      propagateClientEntryReference(item.clientServiceEntryId, item, now);
+    }
+    const index = state.supplierEntries.findIndex((entry) => entry.id === item.id);
+    const isNewSupplierEntry = index < 0;
+    if (index >= 0) state.supplierEntries[index] = item; else state.supplierEntries.push(item);
+    onCommitted?.();
+    try {
+      await window.persistStateNow();
+      showAppAlert(isNewSupplierEntry ? "Lançamento do fornecedor salvo com sucesso." : "Lançamento do fornecedor atualizado com sucesso.", { type: "success" });
+    } catch (error) {
+      console.error("Falha ao sincronizar o lançamento do fornecedor:", error);
+      showAppAlert("O lançamento ficou salvo neste aparelho, mas a sincronização online falhou. O sistema tentará novamente.", { type: "error" });
+      saveState();
+    }
+    return { ok: true };
+  }
+
   byId("supplierEntryForm").addEventListener("submit", async (event) => {
     if (event.submitter?.value === "cancel") return;
     event.preventDefault();
@@ -1867,25 +1909,14 @@
       return;
     }
     const data = new FormData(form);
-    const existing = state.supplierEntries.find((entry) => entry.id === data.get("id"));
-    const service = supplierServiceById(data.get("supplierServiceId"));
-    const now = new Date().toISOString();
-    const status = data.get("status");
-    const item = { id: data.get("id") || crypto.randomUUID(), supplierId: data.get("supplierId"), supplierServiceId: data.get("supplierServiceId"), clientId: data.get("clientId") || null, clientServiceEntryId: data.get("clientServiceEntryId") || null, payableId: existing?.payableId || null, date: data.get("date"), description: service?.name || "", reference: data.get("reference").trim(), amount: Number(data.get("amount")), status, source: existing?.source || (data.get("clientId") ? "Cliente" : "Direto"), notes: data.get("notes").trim(), lastChangedBy: "Administrador", doneAt: ["Feito", "Entregue"].includes(status) ? existing?.doneAt || now : null, deliveredAt: status === "Entregue" ? existing?.deliveredAt || now : null, createdAt: existing?.createdAt || now, updatedAt: now };
-    if (existing && item.clientServiceEntryId && item.reference !== (existing.reference || "")) {
-      propagateClientEntryReference(item.clientServiceEntryId, item, now);
-    }
-    const index = state.supplierEntries.findIndex((entry) => entry.id === item.id);
-    const isNewSupplierEntry = index < 0;
-    if (index >= 0) state.supplierEntries[index] = item; else state.supplierEntries.push(item);
-    event.currentTarget.closest("dialog").close();
-    try {
-      await window.persistStateNow();
-      showAppAlert(isNewSupplierEntry ? "Lançamento do fornecedor salvo com sucesso." : "Lançamento do fornecedor atualizado com sucesso.", { type: "success" });
-    } catch (error) {
-      console.error("Falha ao sincronizar o lançamento do fornecedor:", error);
-      showAppAlert("O lançamento ficou salvo neste aparelho, mas a sincronização online falhou. O sistema tentará novamente.", { type: "error" });
-      saveState();
+    const result = await saveSupplierEntry({
+      id: data.get("id"), supplierId: data.get("supplierId"), supplierServiceId: data.get("supplierServiceId"),
+      clientId: data.get("clientId"), clientServiceEntryId: data.get("clientServiceEntryId"), date: data.get("date"),
+      reference: data.get("reference"), amount: data.get("amount"), status: data.get("status"), notes: data.get("notes")
+    }, { onCommitted: () => form.closest("dialog").close() });
+    if (!result.ok) {
+      showAppAlert(result.error, { type: "warning" });
+      form.elements[result.field]?.focus();
     }
   });
 
@@ -2128,6 +2159,8 @@
   function handleSupplierSearchChange(event) {
     if (!event.target.matches('input[name="supplierSearch"]')) return;
     const form = event.target.form;
+    // Os dialogos em React tem campos com o mesmo nome, mas cuidam deles sozinhos.
+    if (!form?.elements.supplierId) return;
     syncSupplierSearchField(form);
     if (form.id === "serviceForm") syncClientEntryServices();
     if (form.id === "supplierEntryForm") syncEntryServices(form);
@@ -2483,6 +2516,14 @@
     pickerSuppliers,
     pickerServicesForSupplier,
     removeClientSupplierServiceById,
+    // Para o React (src/adminDialogs): gravacao e as mesmas buscas/rotulos do dialogo antigo.
+    saveSupplierEntry,
+    defaultSupplier,
+    supplierOptionLabel,
+    supplierServiceOptionLabel,
+    supplierServiceById,
+    findSupplierByText: (value) => itemByExactLabel(state.suppliers, value, supplierOptionLabel) || uniqueSupplierMatch(value) || null,
+    findSupplierServiceByText: (supplierId, value) => clientSupplierServiceMatch(supplierId, value) || null,
     payableStatus,
     payableOpen,
     payablePaid,

@@ -96,3 +96,43 @@ export function stepClass(wizard: boolean, number: number, current: number) {
   if (!wizard) return {};
   return { className: number === current ? "wizard-step" : "wizard-step hidden", "data-step": number };
 }
+
+export interface PickerItem { id: string; label: string }
+export const PICKER_PAGE_SIZE = 6;
+
+// Botoes paginados (6 por pagina, mais usados primeiro), igual ao renderPicker do createDialogWizard:
+// Voltar/Buscar/Mais embaixo; "Buscar" revela o campo de digitar.
+export function WizardPicker({ items, selected, page, onPage, onPick, onSearch }: {
+  items: PickerItem[];
+  selected: string[];
+  page: number;
+  onPage: (page: number) => void;
+  onPick: (item: PickerItem) => void;
+  onSearch: () => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(items.length / PICKER_PAGE_SIZE));
+  const current = Math.min(Math.max(page, 0), totalPages - 1);
+  const pageItems = items.slice(current * PICKER_PAGE_SIZE, current * PICKER_PAGE_SIZE + PICKER_PAGE_SIZE);
+  const selectedSet = new Set(selected.filter(Boolean));
+  return (
+    <div className="wizard-picker">
+      <div className="wizard-picker-grid">
+        {pageItems.length
+          ? pageItems.map((pickerItem) => (
+            <button
+              key={pickerItem.id}
+              type="button"
+              className={`wizard-choice-btn${selectedSet.has(pickerItem.id) ? " selected" : ""}`}
+              onClick={() => onPick(pickerItem)}
+            >{pickerItem.label}</button>
+          ))
+          : <span className="field-hint">Nada cadastrado ainda.</span>}
+      </div>
+      <div className="wizard-picker-nav">
+        <button type="button" className="secondary" disabled={current === 0} onClick={() => onPage(current - 1)}>Voltar</button>
+        <button type="button" className="secondary" onClick={onSearch}>Buscar</button>
+        <button type="button" className="secondary" disabled={current >= totalPages - 1} onClick={() => onPage(current + 1)}>Mais</button>
+      </div>
+    </div>
+  );
+}

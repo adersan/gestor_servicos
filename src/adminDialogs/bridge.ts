@@ -88,6 +88,49 @@ export interface CatalogInput {
   supplierServiceIds: string[];
 }
 
+export interface SupplierEntryRecord {
+  id: string;
+  supplierId: string;
+  supplierServiceId?: string;
+  clientId?: string | null;
+  clientServiceEntryId?: string | null;
+  date: string;
+  reference?: string;
+  amount: number;
+  status: string;
+  notes?: string;
+}
+
+export interface SupplierEntryInput {
+  id: string;
+  supplierId: string;
+  supplierServiceId: string;
+  clientId: string;
+  clientServiceEntryId: string;
+  date: string;
+  reference: string;
+  amount: string;
+  status: string;
+  notes: string;
+}
+
+export interface SupplierModuleBridge {
+  saveSupplierEntry: (input: SupplierEntryInput, opts: { onCommitted?: () => void }) => Promise<SaveResult>;
+  defaultSupplier: () => SupplierRecord | undefined;
+  supplierOptionLabel: (supplier?: SupplierRecord | null) => string;
+  supplierServiceOptionLabel: (service?: SupplierServiceRecord | null) => string;
+  supplierServiceById: (id: string) => SupplierServiceRecord | undefined;
+  findSupplierByText: (value: string) => SupplierRecord | null;
+  findSupplierServiceByText: (supplierId: string, value: string) => SupplierServiceRecord | null;
+  pickerSuppliers: () => Array<{ id: string; label: string }>;
+  pickerServicesForSupplier: (supplierId: string) => Array<{ id: string; label: string }>;
+}
+
+// Funcoes do supplier.js (window.supplierModule) usadas pelos dialogos de fornecedor em React.
+export function supplierModule(): SupplierModuleBridge {
+  return (window as unknown as { supplierModule: SupplierModuleBridge }).supplierModule;
+}
+
 interface AdminState {
   priceTables: string[];
   catalog: CatalogRecord[];

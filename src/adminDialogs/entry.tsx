@@ -6,12 +6,13 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { BillingRecord, CatalogRecord, PaymentRecord } from "@/adminDialogs/bridge";
+import type { BillingRecord, CatalogRecord, PaymentRecord, SupplierEntryRecord } from "@/adminDialogs/bridge";
 import type { Client } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
+import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
 import "@/index.css";
 
 function AdminDialogsHost() {
@@ -19,6 +20,7 @@ function AdminDialogsHost() {
   const [billing, setBilling] = useState<BillingOpenArgs | null>(null);
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
+  const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
   useEffect(() => {
     // Chamado por openPaymentForm (app.js).
     window.openReactPayment = (item = null, billing = null, mode = "partial") => {
@@ -36,9 +38,14 @@ function AdminDialogsHost() {
     window.openReactCatalogForm = (item = null) => {
       setCatalog({ key: Date.now(), item: item || null });
     };
+    // Chamado por openSupplierEntry (supplier.js): "Lancamento direto" e "Editar" do fornecedor.
+    window.openReactSupplierEntry = (item = null) => {
+      setSupplierEntry({ key: Date.now(), item: item || null });
+    };
     return () => {
       delete window.openReactPayment; delete window.openReactBilling;
       delete window.openReactClientForm; delete window.openReactCatalogForm;
+      delete window.openReactSupplierEntry;
     };
   }, []);
   return (
@@ -64,6 +71,13 @@ function AdminDialogsHost() {
           onClosed={() => setCatalog((current) => (current?.key === catalog.key ? null : current))}
         />
       )}
+      {supplierEntry && (
+        <SupplierEntryDialog
+          key={supplierEntry.key}
+          args={supplierEntry}
+          onClosed={() => setSupplierEntry((current) => (current?.key === supplierEntry.key ? null : current))}
+        />
+      )}
       {billing && (
         <BillingDialog
           key={billing.key}
@@ -85,6 +99,7 @@ declare global {
     openReactBilling?: (batch?: boolean) => void;
     openReactClientForm?: (client?: Client | null) => void;
     openReactCatalogForm?: (item?: CatalogRecord | null) => void;
+    openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
     mountReactAdminDialogs?: (root: HTMLElement) => void;
   }
 }
