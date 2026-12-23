@@ -596,34 +596,61 @@
     byId("supplierPaymentDetailsButton").classList.toggle("hidden", !selectedSupplierPaymentId);
   }
 
-  function renderSupplierPaymentDetailBody(payment) {
+  // Dados do "Detalhes do pagamento" do fornecedor (a janela antiga e a React leem daqui).
+  function supplierPaymentDetailData(payment) {
     const supplier = supplierById(payment.supplierId);
     const allocationState = supplierPaymentAllocationState(payment);
     const payable = payment.payableId ? state.supplierPayables.find((item) => item.id === payment.payableId) : null;
 
     const rows = [
-      ["Data", formatDate(payment.date)],
-      ["Forma de pagamento", escapeHtml(payment.method || "Não informada")],
-      ["Origem", escapeHtml(payment.paymentSource === "Credito de pagamento" ? "Crédito de pagamento" : (payment.paymentSource || "Manual"))],
-      ["Observação", escapeHtml(payment.note || "-")],
-      ["Situação", `<span class="payment-status-pill payment-status-${allocationState}">${escapeHtml(supplierPaymentAllocationLabel(payment))}</span>`]
+      { label: "Data", value: formatDate(payment.date) },
+      { label: "Forma de pagamento", value: payment.method || "Não informada" },
+      { label: "Origem", value: payment.paymentSource === "Credito de pagamento" ? "Crédito de pagamento" : (payment.paymentSource || "Manual") },
+      { label: "Observação", value: payment.note || "-" },
+      { label: "Situação", value: supplierPaymentAllocationLabel(payment), pill: true }
     ];
     if (payable) {
-      rows.push(["Conta", `Período ${formatDate(payable.startDate)} a ${formatDate(payable.endDate)}`]);
-      rows.push(["Saldo atual da conta", money.format(payableOpen(payable))]);
+      rows.push({ label: "Conta", value: `Período ${formatDate(payable.startDate)} a ${formatDate(payable.endDate)}` });
+      rows.push({ label: "Saldo atual da conta", value: money.format(payableOpen(payable)) });
     }
+    return {
+      eyebrow: "Pagamento para",
+      name: supplier?.name || "",
+      amount: money.format(payment.amount),
+      allocationState,
+      rows,
+      editable: !payment.payableId
+    };
+  }
 
+  function renderSupplierPaymentDetailBody(payment) {
+    const data = supplierPaymentDetailData(payment);
     return `
       <div class="payment-detail-header">
-        <div><span class="eyebrow">Pagamento para</span><h3>${escapeHtml(supplier?.name || "")}</h3></div>
-        <strong class="payment-detail-amount payment-detail-amount-${allocationState}">${money.format(payment.amount)}</strong>
+        <div><span class="eyebrow">${data.eyebrow}</span><h3>${escapeHtml(data.name)}</h3></div>
+        <strong class="payment-detail-amount payment-detail-amount-${data.allocationState}">${data.amount}</strong>
       </div>
       <div class="payment-detail-summary">
-        ${rows.map(([label, value]) => `<div class="payment-detail-summary-row"><span class="payment-detail-summary-row-label">${label}</span><strong>${value}</strong></div>`).join("")}
+        ${data.rows.map((row) => `<div class="payment-detail-summary-row"><span class="payment-detail-summary-row-label">${escapeHtml(row.label)}</span><strong>${row.pill ? `<span class="payment-status-pill payment-status-${data.allocationState}">${escapeHtml(row.value)}</span>` : escapeHtml(row.value)}</strong></div>`).join("")}
       </div>`;
   }
 
+  // Exclui a baixa (pergunta antes). onCommitted roda logo apos apagar, antes de gravar.
+  async function deleteSupplierPaymentRecord(paymentId, { onCommitted } = {}) {
+    if (!paymentId || !(await showAppConfirm("Excluir esta baixa?"))) return false;
+    state.supplierPayments = state.supplierPayments.filter((item) => item.id !== paymentId);
+    if (selectedSupplierPaymentId === paymentId) selectedSupplierPaymentId = null;
+    onCommitted?.();
+    saveState();
+    showAppAlert("Baixa excluída com sucesso.", { type: "success" });
+    return true;
+  }
+
   function openSupplierPaymentDetail(payment) {
+    if (localStorage.getItem("gestor-servicos-react-detalhe-pagamento") !== "0" && typeof window.openReactPaymentDetail === "function") {
+      window.openReactPaymentDetail("supplier", payment);
+      return;
+    }
     byId("supplierPaymentDetailBody").innerHTML = renderSupplierPaymentDetailBody(payment);
     const editable = !payment.payableId;
     byId("supplierPaymentDetailEditButton").classList.toggle("hidden", !editable);
@@ -2601,12 +2628,8 @@ Senha: ${issued.password}`;
       showAppAlert("Conta do fornecedor cancelada com sucesso.", { type: "success" });
     }
     const deletePayment = event.target.closest("[data-delete-supplier-payment]");
-    if (deletePayment && deletePayment.dataset.deleteSupplierPayment && await showAppConfirm("Excluir esta baixa?")) {
-      state.supplierPayments = state.supplierPayments.filter((item) => item.id !== deletePayment.dataset.deleteSupplierPayment);
-      if (selectedSupplierPaymentId === deletePayment.dataset.deleteSupplierPayment) selectedSupplierPaymentId = null;
-      byId("supplierPaymentDetailDialog")?.close();
-      saveState();
-      showAppAlert("Baixa excluída com sucesso.", { type: "success" });
+    if (deletePayment && deletePayment.dataset.deleteSupplierPayment) {
+      await deleteSupplierPaymentRecord(deletePayment.dataset.deleteSupplierPayment, { onCommitted: () => byId("supplierPaymentDetailDialog")?.close() });
     }
     const supplierPaymentRow = event.target.closest("tr[data-supplier-payment-row]");
     if (supplierPaymentRow) {
@@ -2685,6 +2708,9 @@ Senha: ${issued.password}`;
   }
 
   window.supplierModule = {
+    supplierPaymentDetailData,
+    deleteSupplierPaymentRecord,
+    openSupplierAdvancePaymentForm,
     generateSupplierAccess,
     shareSupplierAccessViaWhatsApp,
     render,

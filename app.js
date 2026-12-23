@@ -2306,39 +2306,70 @@ function updatePaymentSelectionUI() {
   document.getElementById("paymentDetailsButton").classList.toggle("hidden", !selectedPaymentId);
 }
 
-function renderPaymentDetailBody(payment) {
+// Dados do "Detalhes do pagamento" (a janela antiga e a React leem daqui).
+function paymentDetailData(payment) {
   const client = clientById(payment.clientId);
   const allocationState = paymentAllocationState(payment);
   const billing = payment.billingId ? state.billings.find((item) => item.id === payment.billingId) : null;
   const unbilled = unbilledConsumptionFor(payment.clientId);
 
   const rows = [
-    ["Data", formatDate(payment.date)],
-    ["Forma de pagamento", escapeHtml(payment.method || "Não informada")],
-    ["Origem", escapeHtml(payment.paymentSource === "Credito de pagamento" ? "Crédito de pagamento" : (payment.paymentSource || "Manual"))],
-    ["Observação", escapeHtml(payment.note || "-")],
-    ["Situação", `<span class="payment-status-pill payment-status-${allocationState}">${escapeHtml(paymentAllocationLabel(payment))}</span>`]
+    { label: "Data", value: formatDate(payment.date) },
+    { label: "Forma de pagamento", value: payment.method || "Não informada" },
+    { label: "Origem", value: payment.paymentSource === "Credito de pagamento" ? "Crédito de pagamento" : (payment.paymentSource || "Manual") },
+    { label: "Observação", value: payment.note || "-" },
+    { label: "Situação", value: paymentAllocationLabel(payment), pill: true }
   ];
   if (billing) {
-    rows.push([billingNumberLabel(billing) || "Cobrança", `Período ${formatDate(billing.startDate)} a ${formatDate(billing.endDate)}`]);
-    rows.push(["Saldo atual da cobrança", money.format(billingOpenAmount(billing))]);
+    rows.push({ label: billingNumberLabel(billing) || "Cobrança", value: `Período ${formatDate(billing.startDate)} a ${formatDate(billing.endDate)}` });
+    rows.push({ label: "Saldo atual da cobrança", value: money.format(billingOpenAmount(billing)) });
   }
-  rows.push(["Consumo do período atual ainda não faturado", money.format(unbilled)]);
+  rows.push({ label: "Consumo do período atual ainda não faturado", value: money.format(unbilled) });
+  return {
+    eyebrow: "Pagamento de",
+    name: client?.name || "",
+    amount: money.format(payment.amount),
+    allocationState,
+    rows,
+    editable: !payment.billingId
+  };
+}
 
+function paymentDetailBodyHtml(data) {
   return `
     <div class="payment-detail-header">
-      <div><span class="eyebrow">Pagamento de</span><h3>${escapeHtml(client?.name || "")}</h3></div>
-      <strong class="payment-detail-amount payment-detail-amount-${allocationState}">${money.format(payment.amount)}</strong>
+      <div><span class="eyebrow">${data.eyebrow}</span><h3>${escapeHtml(data.name)}</h3></div>
+      <strong class="payment-detail-amount payment-detail-amount-${data.allocationState}">${data.amount}</strong>
     </div>
     <div class="payment-detail-summary">
-      ${rows.map(([label, value]) => `<div class="payment-detail-summary-row"><span class="payment-detail-summary-row-label">${label}</span><strong>${value}</strong></div>`).join("")}
+      ${data.rows.map((row) => `<div class="payment-detail-summary-row"><span class="payment-detail-summary-row-label">${escapeHtml(row.label)}</span><strong>${row.pill ? `<span class="payment-status-pill payment-status-${data.allocationState}">${escapeHtml(row.value)}</span>` : escapeHtml(row.value)}</strong></div>`).join("")}
     </div>`;
+}
+
+function renderPaymentDetailBody(payment) {
+  return paymentDetailBodyHtml(paymentDetailData(payment));
+}
+
+// Exclui o pagamento (pergunta antes). onCommitted roda logo apos apagar, antes de gravar.
+async function deletePaymentRecord(payment, { onCommitted } = {}) {
+  if (!payment || !(await showAppConfirm("Excluir este pagamento?"))) return false;
+  state.payments = state.payments.filter((item) => item.id !== payment.id);
+  selectedPaymentId = null;
+  updateBillingStatuses();
+  onCommitted?.();
+  saveState();
+  showAppAlert("Pagamento excluído com sucesso.", { type: "success" });
+  return true;
 }
 
 function openPaymentDetail(payment) {
   // A lista React de Pagamentos abre este dialog direto (sem passar pela selecao de linha do
   // vanilla), entao os botoes Editar/Excluir - que leem selectedPaymentId - ficavam sem efeito.
   selectedPaymentId = payment.id;
+  if (reactDialogEnabled("gestor-servicos-react-detalhe-pagamento", "openReactPaymentDetail")) {
+    window.openReactPaymentDetail("client", payment);
+    return;
+  }
   document.getElementById("paymentDetailBody").innerHTML = renderPaymentDetailBody(payment);
   const editable = !payment.billingId;
   document.getElementById("paymentDetailEditButton").classList.toggle("hidden", !editable);
@@ -5752,14 +5783,7 @@ document.addEventListener("click", async (event) => {
   const paymentDetailDeleteButton = event.target.closest("#paymentDetailDeleteButton");
   if (paymentDetailDeleteButton && selectedPaymentId) {
     const payment = state.payments.find((item) => item.id === selectedPaymentId);
-    if (payment && await showAppConfirm("Excluir este pagamento?")) {
-      state.payments = state.payments.filter((item) => item.id !== payment.id);
-      selectedPaymentId = null;
-      updateBillingStatuses();
-      document.getElementById("paymentDetailDialog").close();
-      saveState();
-      showAppAlert("Pagamento excluído com sucesso.", { type: "success" });
-    }
+    await deletePaymentRecord(payment, { onCommitted: () => document.getElementById("paymentDetailDialog").close() });
   }
 
   const editMethod = event.target.closest("[data-edit-method]");
@@ -12744,7 +12768,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=314").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=315").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

@@ -15,6 +15,7 @@ import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialo
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ContinueEntryDialog, type ContinueEntryOpenArgs } from "@/adminDialogs/ContinueEntryDialog";
 import { NotificationsDialog, type NotificationsOpenArgs } from "@/adminDialogs/NotificationsDialog";
+import { PaymentDetailDialog, type PaymentDetailOpenArgs } from "@/adminDialogs/PaymentDetailDialog";
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
 import {
@@ -56,6 +57,7 @@ function AdminDialogsHost() {
   const [supplierAccess, setSupplierAccess] = useState<SupplierAccessOpenArgs | null>(null);
   const [tracking, setTracking] = useState<TrackingOpenArgs | null>(null);
   const [paymentLink, setPaymentLink] = useState<PaymentLinkOpenArgs | null>(null);
+  const [paymentDetail, setPaymentDetail] = useState<PaymentDetailOpenArgs | null>(null);
   const [notifications, setNotifications] = useState<NotificationsOpenArgs | null>(null);
   const [continueEntry, setContinueEntry] = useState<ContinueEntryOpenArgs | null>(null);
   const [cancelService, setCancelService] = useState<CancelServiceOpenArgs | null>(null);
@@ -124,6 +126,10 @@ function AdminDialogsHost() {
     window.openReactSupplierCancel = (entry) => {
       setSupplierCancel({ key: Date.now(), entry });
     };
+    // Chamado por openPaymentDetail (app.js) e openSupplierPaymentDetail (supplier.js).
+    window.openReactPaymentDetail = (kind, payment) => {
+      setPaymentDetail({ key: Date.now(), kind, payment } as PaymentDetailOpenArgs);
+    };
     // Chamado pelo sino do topo (app.js): "Central de alertas".
     window.openReactNotifications = () => {
       setNotifications({ key: Date.now() });
@@ -155,6 +161,7 @@ function AdminDialogsHost() {
       delete window.openReactPaymentLink;
       delete window.openReactContinueEntry;
       delete window.openReactNotifications;
+      delete window.openReactPaymentDetail;
       delete window.openReactCancelService; delete window.openReactDeleteService; delete window.openReactSupplierCancel;
       delete window.openReactPaymentMethod; delete window.openReactPriceTable;
       delete window.openReactSupplierPayment; delete window.openReactSupplierAdvancePayment;
@@ -214,6 +221,13 @@ function AdminDialogsHost() {
           key={tracking.key}
           args={tracking}
           onClosed={() => setTracking((current) => (current?.key === tracking.key ? null : current))}
+        />
+      )}
+      {paymentDetail && (
+        <PaymentDetailDialog
+          key={paymentDetail.key}
+          args={paymentDetail}
+          onClosed={() => setPaymentDetail((current) => (current?.key === paymentDetail.key ? null : current))}
         />
       )}
       {notifications && (
@@ -331,6 +345,7 @@ declare global {
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
     openReactSupplierPayable?: () => void;
     openReactPaymentLink?: () => void;
+    openReactPaymentDetail?: (kind: "client" | "supplier", payment: PaymentRecord | SupplierPaymentRecord) => void;
     openReactNotifications?: () => void;
     openReactContinueEntry?: (resolve: (choice: string) => void) => void;
     openReactRequesters?: (clientId: string) => void;

@@ -178,6 +178,9 @@ export interface SupplierModuleBridge {
   supplierServiceById: (id: string) => SupplierServiceRecord | undefined;
   findSupplierByText: (value: string) => SupplierRecord | null;
   findSupplierServiceByText: (supplierId: string, value: string) => SupplierServiceRecord | null;
+  supplierPaymentDetailData: (payment: SupplierPaymentRecord) => PaymentDetailData;
+  deleteSupplierPaymentRecord: (paymentId: string, opts: { onCommitted?: () => void }) => Promise<boolean>;
+  openSupplierAdvancePaymentForm: (payment: SupplierPaymentRecord) => void;
   pickerSuppliers: () => Array<{ id: string; label: string }>;
   pickerServicesForSupplier: (supplierId: string) => Array<{ id: string; label: string }>;
 }
@@ -195,6 +198,15 @@ interface AdminState {
   supplierEntries: Array<SupplierEntryRecord & { payableId?: string | null }>;
   clients: Client[];
   paymentMethods: PaymentMethodRecord[];
+}
+
+export interface PaymentDetailData {
+  eyebrow: string;
+  name: string;
+  amount: string;
+  allocationState: string;
+  rows: Array<{ label: string; value: string; pill?: boolean }>;
+  editable: boolean;
 }
 
 interface Bridge {
@@ -222,6 +234,9 @@ interface Bridge {
   renameManagedRequester: (id: string, name: string) => { ok: true } | { ok: false; error: string };
   deleteManagedRequester: (id: string) => { ok: true } | { ok: false; error: string };
   showAppConfirm: (message: string) => Promise<boolean>;
+  paymentDetailData: (payment: PaymentRecord) => PaymentDetailData;
+  deletePaymentRecord: (payment: PaymentRecord, opts: { onCommitted?: () => void }) => Promise<boolean>;
+  openPaymentForm: (payment: PaymentRecord) => void;
   notificationPanelData: () => {
     receivedToday: number;
     openTotal: number;
