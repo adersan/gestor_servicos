@@ -1746,29 +1746,89 @@ ${blocked.length} serviço(s) já possuem lançamentos e serão mantidos.` : ""}
     };
   }
 
+  // Dados do demonstrativo da conta do fornecedor: a janela antiga (HTML) e a React desenham a partir disto.
+  function supplierReportViewData(payableId) {
+    const payable = state.supplierPayables.find((item) => item.id === payableId);
+    if (!payable) return null;
+    const { supplier, entries, payments } = supplierReportData(payable);
+    const snapshot = payable.snapshot || {};
+    return {
+      id: payable.id,
+      supplierName: supplier?.name || "",
+      document: supplier?.document || "",
+      phone: supplier?.phone || "",
+      status: payableStatus(payable),
+      period: `${formatDate(payable.startDate)} a ${formatDate(payable.endDate)}`,
+      amount: payable.amount,
+      paid: payablePaid(payable),
+      open: payableOpen(payable),
+      entryCount: entries.length,
+      preferences: supplierPreferencesOf(payable).map((preference) => ({
+        method: preference.method,
+        holder: preference.holder || "",
+        amount: Number(preference.amount || 0),
+        pixKey: preference.pixKey || "",
+        note: preference.note || "",
+        updatedLabel: preference.updatedAt ? new Date(preference.updatedAt).toLocaleString("pt-BR") : "",
+      })),
+      entries: entries.map((item) => ({
+        id: item.id,
+        date: formatDate(item.date),
+        description: item.description,
+        reference: item.reference || "-",
+        status: item.status,
+        amount: item.amount,
+        cancelled: item.status === "Cancelado",
+        note: item.status === "Cancelado" ? item.cancellationReason || item.notes || "Cancelado" : item.notes || "-",
+      })),
+      payments: payments.map((item) => ({
+        id: item.id,
+        date: formatDate(item.date),
+        method: item.method || "Não informada",
+        note: item.note || "-",
+        amount: item.amount,
+      })),
+      portal: snapshot.portalUrl ? {
+        url: snapshot.portalUrl,
+        identifier: snapshot.portalIdentifier || "",
+        password: snapshot.portalPassword || "",
+        summaryOnly: snapshot.showEntries === false,
+      } : null,
+    };
+  }
+
   function openSupplierReport(payable) {
     if (!payable) return;
     activeSupplierReportId = payable.id;
-    const { supplier, entries, payments } = supplierReportData(payable);
-    const preferences = supplierPreferencesOf(payable);
-    const entryRows = entries.map((item) => `<tr class="${item.status === "Cancelado" ? "supplier-report-cancelled" : ""}">
-      <td>${formatDate(item.date)}</td><td>${escapeHtml(item.description)}</td><td><strong>${escapeHtml(item.reference || "-")}</strong></td>
+    if (reactSupplierReportEnabled()) {
+      window.openReactSupplierReport(payable.id);
+      return;
+    }
+    const data = supplierReportViewData(payable.id);
+    const entryRows = data.entries.map((item) => `<tr class="${item.cancelled ? "supplier-report-cancelled" : ""}">
+      <td>${item.date}</td><td>${escapeHtml(item.description)}</td><td><strong>${escapeHtml(item.reference)}</strong></td>
       <td>${escapeHtml(item.status)}</td><td>${money.format(item.amount)}</td>
-      <td>${escapeHtml(item.status === "Cancelado" ? item.cancellationReason || item.notes || "Cancelado" : item.notes || "-")}</td>
+      <td>${escapeHtml(item.note)}</td>
     </tr>`).join("");
-    const paymentRows = payments.map((item) => `<tr><td>${formatDate(item.date)}</td><td>${escapeHtml(item.method || "Não informada")}</td><td>${escapeHtml(item.note || "-")}</td><td>${money.format(item.amount)}</td></tr>`).join("");
+    const paymentRows = data.payments.map((item) => `<tr><td>${item.date}</td><td>${escapeHtml(item.method)}</td><td>${escapeHtml(item.note)}</td><td>${money.format(item.amount)}</td></tr>`).join("");
+    const preferences = data.preferences;
     const preferenceSections = preferences.length
-      ? preferences.map((preference, index) => `<section class="supplier-payment-request"><div><span class="eyebrow">Informado pelo fornecedor</span><h3>Solicitação de recebimento${preferences.length > 1 ? ` (${index + 1}/${preferences.length})` : ""}</h3><p>${preference.updatedAt ? `Atualizado em ${new Date(preference.updatedAt).toLocaleString("pt-BR")}` : ""}</p></div><span><small>Forma</small><strong>${escapeHtml(preference.method)}</strong></span><span><small>Titular</small><strong>${escapeHtml(preference.holder || "Não informado")}</strong></span><span><small>Valor solicitado</small><strong>${money.format(Number(preference.amount || 0))}</strong></span>${preference.pixKey ? `<span class="supplier-pix-data"><small>Chave PIX</small><strong>${escapeHtml(preference.pixKey)}</strong><button class="table-action" type="button" data-copy-supplier-pix="${escapeHtml(preference.pixKey)}">Copiar PIX</button></span>` : ""}${preference.note ? `<p>${escapeHtml(preference.note)}</p>` : ""}</section>`).join("")
+      ? preferences.map((preference, index) => `<section class="supplier-payment-request"><div><span class="eyebrow">Informado pelo fornecedor</span><h3>Solicitação de recebimento${preferences.length > 1 ? ` (${index + 1}/${preferences.length})` : ""}</h3><p>${preference.updatedLabel ? `Atualizado em ${preference.updatedLabel}` : ""}</p></div><span><small>Forma</small><strong>${escapeHtml(preference.method)}</strong></span><span><small>Titular</small><strong>${escapeHtml(preference.holder || "Não informado")}</strong></span><span><small>Valor solicitado</small><strong>${money.format(preference.amount)}</strong></span>${preference.pixKey ? `<span class="supplier-pix-data"><small>Chave PIX</small><strong>${escapeHtml(preference.pixKey)}</strong><button class="table-action" type="button" data-copy-supplier-pix="${escapeHtml(preference.pixKey)}">Copiar PIX</button></span>` : ""}${preference.note ? `<p>${escapeHtml(preference.note)}</p>` : ""}</section>`).join("")
       : `<section class="supplier-payment-request empty-request"><strong>O fornecedor ainda não informou como deseja receber.</strong></section>`;
+    const portal = data.portal;
     byId("supplierReportContent").innerHTML = `
-      <header class="supplier-report-header"><div><span class="eyebrow">Gestor de Serviços</span><h2>Demonstrativo do fornecedor</h2><p>${escapeHtml(supplier?.name || "Fornecedor")}</p></div><div><strong>${payableStatus(payable)}</strong><span>${formatDate(payable.startDate)} a ${formatDate(payable.endDate)}</span></div></header>
-      <section class="supplier-report-identification"><span><small>Fornecedor</small><strong>${escapeHtml(supplier?.name || "-")}</strong></span><span><small>Documento</small><strong>${escapeHtml(supplier?.document || "Não informado")}</strong></span><span><small>Contato</small><strong>${escapeHtml(supplier?.phone || "Não informado")}</strong></span></section>
-      <section class="supplier-report-summary"><article><span>Total da conta</span><strong>${money.format(payable.amount)}</strong></article><article><span>Total pago</span><strong>${money.format(payablePaid(payable))}</strong></article><article><span>Saldo</span><strong>${money.format(payableOpen(payable))}</strong></article><article><span>Lançamentos</span><strong>${entries.length}</strong></article></section>
+      <header class="supplier-report-header"><div><span class="eyebrow">Gestor de Serviços</span><h2>Demonstrativo do fornecedor</h2><p>${escapeHtml(data.supplierName || "Fornecedor")}</p></div><div><strong>${data.status}</strong><span>${data.period}</span></div></header>
+      <section class="supplier-report-identification"><span><small>Fornecedor</small><strong>${escapeHtml(data.supplierName || "-")}</strong></span><span><small>Documento</small><strong>${escapeHtml(data.document || "Não informado")}</strong></span><span><small>Contato</small><strong>${escapeHtml(data.phone || "Não informado")}</strong></span></section>
+      <section class="supplier-report-summary"><article><span>Total da conta</span><strong>${money.format(data.amount)}</strong></article><article><span>Total pago</span><strong>${money.format(data.paid)}</strong></article><article><span>Saldo</span><strong>${money.format(data.open)}</strong></article><article><span>Lançamentos</span><strong>${data.entryCount}</strong></article></section>
       ${preferenceSections}
       <section class="supplier-report-section"><div class="subsection-heading"><div><span class="eyebrow">Composição</span><h3>Lançamentos incluídos</h3></div></div><div class="catalog-table-wrap"><table class="catalog-table supplier-report-table"><thead><tr><th>Data</th><th>Serviço</th><th>Referência</th><th>Status</th><th>Valor</th><th>Observação</th></tr></thead><tbody>${entryRows || `<tr><td colspan="6">Nenhum lançamento.</td></tr>`}</tbody></table></div></section>
-      ${payable.snapshot?.portalUrl ? `<section class="supplier-report-portal"><div><span class="eyebrow">Acesso semanal</span><h3>Link do fornecedor</h3><p>${payable.snapshot.showEntries === false ? "Somente resumo, cards e gráficos" : "Resumo completo com lista de serviços"}</p></div><div class="tracking-access-credentials"><span><small>Link</small><strong>${escapeHtml(payable.snapshot.portalUrl)}</strong></span>${payable.snapshot.portalIdentifier ? `<span><small>Identificador</small><strong>${escapeHtml(payable.snapshot.portalIdentifier)}</strong></span>` : ""}${payable.snapshot.portalPassword ? `<span><small>Senha</small><strong>${escapeHtml(payable.snapshot.portalPassword)}</strong></span>` : ""}</div><div class="tracking-access-actions"><button class="secondary" type="button" data-copy-supplier-link="${escapeHtml(payable.snapshot.portalUrl)}">Copiar link</button>${payable.snapshot.portalIdentifier ? `<button class="secondary" type="button" data-copy-supplier-link-identifier="${escapeHtml(payable.snapshot.portalIdentifier)}">Copiar identificador</button>` : ""}${payable.snapshot.portalPassword ? `<button class="secondary" type="button" data-copy-supplier-link-password="${escapeHtml(payable.snapshot.portalPassword)}">Copiar senha</button>` : ""}<a href="${escapeHtml(payable.snapshot.portalUrl)}" target="_blank" rel="noopener">Abrir portal</a></div></section>` : ""}
-      <section class="supplier-report-section"><div class="subsection-heading"><div><span class="eyebrow">Financeiro</span><h3>Pagamentos realizados</h3></div></div><div class="catalog-table-wrap"><table class="catalog-table supplier-report-table"><thead><tr><th>Data</th><th>Forma</th><th>Observação</th><th>Valor pago</th></tr></thead><tbody>${paymentRows || `<tr><td colspan="4">Nenhum pagamento registrado.</td></tr>`}</tbody><tfoot><tr><th colspan="3">Total pago</th><th>${money.format(payablePaid(payable))}</th></tr></tfoot></table></div></section>`;
+      ${portal ? `<section class="supplier-report-portal"><div><span class="eyebrow">Acesso semanal</span><h3>Link do fornecedor</h3><p>${portal.summaryOnly ? "Somente resumo, cards e gráficos" : "Resumo completo com lista de serviços"}</p></div><div class="tracking-access-credentials"><span><small>Link</small><strong>${escapeHtml(portal.url)}</strong></span>${portal.identifier ? `<span><small>Identificador</small><strong>${escapeHtml(portal.identifier)}</strong></span>` : ""}${portal.password ? `<span><small>Senha</small><strong>${escapeHtml(portal.password)}</strong></span>` : ""}</div><div class="tracking-access-actions"><button class="secondary" type="button" data-copy-supplier-link="${escapeHtml(portal.url)}">Copiar link</button>${portal.identifier ? `<button class="secondary" type="button" data-copy-supplier-link-identifier="${escapeHtml(portal.identifier)}">Copiar identificador</button>` : ""}${portal.password ? `<button class="secondary" type="button" data-copy-supplier-link-password="${escapeHtml(portal.password)}">Copiar senha</button>` : ""}<a href="${escapeHtml(portal.url)}" target="_blank" rel="noopener">Abrir portal</a></div></section>` : ""}
+      <section class="supplier-report-section"><div class="subsection-heading"><div><span class="eyebrow">Financeiro</span><h3>Pagamentos realizados</h3></div></div><div class="catalog-table-wrap"><table class="catalog-table supplier-report-table"><thead><tr><th>Data</th><th>Forma</th><th>Observação</th><th>Valor pago</th></tr></thead><tbody>${paymentRows || `<tr><td colspan="4">Nenhum pagamento registrado.</td></tr>`}</tbody><tfoot><tr><th colspan="3">Total pago</th><th>${money.format(data.paid)}</th></tr></tfoot></table></div></section>`;
     byId("supplierReportDialog").showModal();
+  }
+
+  function reactSupplierReportEnabled() {
+    return localStorage.getItem("gestor-servicos-react-demonstrativo-fornecedor") !== "0" && typeof window.openReactSupplierReport === "function";
   }
 
   function createSupplierReportPdf(payable) {
@@ -2728,6 +2788,7 @@ Senha: ${issued.password}`;
   }
 
   window.supplierModule = {
+    supplierReportViewData,
     supplierPaymentDetailData,
     deleteSupplierPaymentRecord,
     openSupplierAdvancePaymentForm,

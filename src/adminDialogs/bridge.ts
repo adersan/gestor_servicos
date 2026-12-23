@@ -158,7 +158,25 @@ export interface SupplierAdvancePaymentInput { paymentId: string; payableId: str
 export interface CancelServiceInput { entryId: string; reason: string; cancelComplementary: boolean; cancelSupplier: boolean }
 export interface DeleteServiceInput { entryId: string; deleteComplementary: boolean; deleteSupplier: boolean }
 
+export interface SupplierReportView {
+  id: string;
+  supplierName: string;
+  document: string;
+  phone: string;
+  status: string;
+  period: string;
+  amount: number;
+  paid: number;
+  open: number;
+  entryCount: number;
+  preferences: Array<{ method: string; holder: string; amount: number; pixKey: string; note: string; updatedLabel: string }>;
+  entries: Array<{ id: string; date: string; description: string; reference: string; status: string; amount: number; cancelled: boolean; note: string }>;
+  payments: Array<{ id: string; date: string; method: string; note: string; amount: number }>;
+  portal: { url: string; identifier: string; password: string; summaryOnly: boolean } | null;
+}
+
 export interface SupplierModuleBridge {
+  supplierReportViewData: (payableId: string) => SupplierReportView | null;
   cancelSupplierEntry: (input: { entryId: string; reason: string }, opts: { onCommitted?: () => void }) => SaveResult;
   supplierCancelDescription: (entry: SupplierEntryRecord) => string;
   saveSupplierPayableBaixa: (input: SupplierBaixaInput, opts: { onCommitted?: () => void }) => SaveResult;
