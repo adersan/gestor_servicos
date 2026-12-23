@@ -13,6 +13,7 @@ import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialo
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
 import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
+import { SupplierPayableDialog, type SupplierPayableOpenArgs } from "@/adminDialogs/SupplierPayableDialog";
 import {
   SupplierFormDialog,
   SupplierServiceFormDialog,
@@ -27,6 +28,7 @@ function AdminDialogsHost() {
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
+  const [supplierPayable, setSupplierPayable] = useState<SupplierPayableOpenArgs | null>(null);
   const [supplierForm, setSupplierForm] = useState<SupplierFormOpenArgs | null>(null);
   const [supplierServiceForm, setSupplierServiceForm] = useState<SupplierServiceFormOpenArgs | null>(null);
   useEffect(() => {
@@ -57,7 +59,12 @@ function AdminDialogsHost() {
     window.openReactSupplierServiceForm = (item = null, presetSupplierId = "") => {
       setSupplierServiceForm({ key: Date.now(), item: item || null, presetSupplierId: presetSupplierId || "" });
     };
+    // Chamado por openPayable (supplier.js): "Gerar conta a pagar".
+    window.openReactSupplierPayable = () => {
+      setSupplierPayable({ key: Date.now() });
+    };
     return () => {
+      delete window.openReactSupplierPayable;
       delete window.openReactSupplierForm; delete window.openReactSupplierServiceForm;
       delete window.openReactPayment; delete window.openReactBilling;
       delete window.openReactClientForm; delete window.openReactCatalogForm;
@@ -92,6 +99,13 @@ function AdminDialogsHost() {
           key={supplierEntry.key}
           args={supplierEntry}
           onClosed={() => setSupplierEntry((current) => (current?.key === supplierEntry.key ? null : current))}
+        />
+      )}
+      {supplierPayable && (
+        <SupplierPayableDialog
+          key={supplierPayable.key}
+          args={supplierPayable}
+          onClosed={() => setSupplierPayable((current) => (current?.key === supplierPayable.key ? null : current))}
         />
       )}
       {supplierForm && (
@@ -130,6 +144,7 @@ declare global {
     openReactClientForm?: (client?: Client | null) => void;
     openReactCatalogForm?: (item?: CatalogRecord | null) => void;
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
+    openReactSupplierPayable?: () => void;
     openReactSupplierForm?: (item?: SupplierFormRecord | null) => void;
     openReactSupplierServiceForm?: (item?: SupplierServiceRecord | null, presetSupplierId?: string) => void;
     mountReactAdminDialogs?: (root: HTMLElement) => void;

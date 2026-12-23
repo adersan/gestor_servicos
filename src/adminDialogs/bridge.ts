@@ -138,7 +138,10 @@ export interface SupplierInput {
 
 export interface SupplierServiceInput { id: string; supplierId: string; code: string; name: string; cost: string }
 
+export interface PayableInput { supplierId: string; startDate: string; endDate: string; generatePortalLink: boolean; showEntries: boolean }
+
 export interface SupplierModuleBridge {
+  generateSupplierPayable: (input: PayableInput, opts: { onCommitted?: () => void }) => Promise<SaveResult>;
   saveSupplier: (input: SupplierInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveSupplierService: (input: SupplierServiceInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveSupplierEntry: (input: SupplierEntryInput, opts: { onCommitted?: () => void }) => Promise<SaveResult>;
@@ -162,6 +165,7 @@ interface AdminState {
   catalog: CatalogRecord[];
   suppliers: SupplierRecord[];
   supplierServices: SupplierServiceRecord[];
+  supplierEntries: Array<SupplierEntryRecord & { payableId?: string | null }>;
   clients: Client[];
   paymentMethods: PaymentMethodRecord[];
 }

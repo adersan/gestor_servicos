@@ -1345,7 +1345,13 @@
     }
   });
 
+  // "Gerar conta a pagar" em React (src/adminDialogs): ligado por padrao para todos desde 2026-12-22;
+  // ?newContaPagar=0 volta ao dialogo antigo naquele aparelho. Sem o pacote React, cai aqui.
   function openPayable() {
+    if (localStorage.getItem("gestor-servicos-react-conta-pagar") !== "0" && typeof window.openReactSupplierPayable === "function") {
+      window.openReactSupplierPayable();
+      return;
+    }
     const form = byId("supplierPayableForm");
     form.reset();
     fillSelects();
@@ -2011,28 +2017,24 @@
     showAppAlert("Lançamento do fornecedor cancelado com sucesso.", { type: "success" });
   });
 
-  byId("supplierPayableForm").addEventListener("submit", async (event) => {
-    if (event.submitter?.value === "cancel") return;
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (!syncSupplierSearchField(form)) {
-      showAppAlert("Selecione um fornecedor válido da lista.", { type: "warning" });
-      form.elements.supplierSearch.focus();
-      return;
-    }
-    const data = new FormData(form);
-    const entries = state.supplierEntries.filter((item) => item.supplierId === data.get("supplierId") && !item.payableId && item.status !== "Cancelado" && item.date >= data.get("startDate") && item.date <= data.get("endDate"));
-    if (!entries.length) return showAppAlert("Não há lançamentos livres neste período.", { type: "warning" });
+  // Gravacao de "Gerar conta a pagar" (dialogo antigo e React em src/adminDialogs). Recebe
+  // { supplierId, startDate, endDate, generatePortalLink, showEntries }; devolve
+  // { ok:false, error, field } (nada gravado) ou { ok:true }. onCommitted roda ao gravar no estado
+  // (para fechar o dialogo); depois grava, gera o link semanal se pedido e abre o relatorio.
+  async function generateSupplierPayable(input, { onCommitted } = {}) {
+    if (!supplierById(input.supplierId)) return { ok: false, error: "Selecione um fornecedor válido da lista.", field: "supplierSearch" };
+    const entries = state.supplierEntries.filter((item) => item.supplierId === input.supplierId && !item.payableId && item.status !== "Cancelado" && item.date >= input.startDate && item.date <= input.endDate);
+    if (!entries.length) return { ok: false, error: "Não há lançamentos livres neste período." };
     const payableId = crypto.randomUUID();
     const amount = entries.reduce((sum, item) => sum + Number(item.amount), 0);
-    const payable = { id: payableId, supplierId: data.get("supplierId"), startDate: data.get("startDate"), endDate: data.get("endDate"), amount, status: "Aberta", snapshot: { entryCount: entries.length }, createdAt: new Date().toISOString() };
+    const payable = { id: payableId, supplierId: input.supplierId, startDate: input.startDate, endDate: input.endDate, amount, status: "Aberta", snapshot: { entryCount: entries.length }, createdAt: new Date().toISOString() };
     state.supplierPayables.push(payable);
     allocateSupplierAdvancePayments(payable, supplierAvailableAdvancePayments(payable.supplierId));
     entries.forEach((item) => { item.payableId = payableId; });
-    event.currentTarget.closest("dialog").close();
+    onCommitted?.();
     await window.persistStateNow();
     showAppAlert("Conta do fornecedor gerada com sucesso.", { type: "success" });
-    if (data.get("generatePortalLink") === "on") {
+    if (input.generatePortalLink) {
       try {
         const issued = await issueSupplierPortalLink({
           supplierId: payable.supplierId,
@@ -2043,7 +2045,7 @@
           canMarkDone: false,
           canCancel: false,
           showLinkedNotes: false,
-          showEntries: data.get("showEntries") === "on",
+          showEntries: Boolean(input.showEntries),
           replaceExisting: true
         });
         payable.snapshot = {
@@ -2051,10 +2053,16 @@
           portalUrl: issued.url,
           portalIdentifier: issued.identifier,
           portalPassword: issued.password,
-          showEntries: data.get("showEntries") === "on"
+          showEntries: Boolean(input.showEntries)
         };
         generatedSupplierAccessUrl = issued.url;
-        generatedSupplierAccessText = `Olá, ${issued.supplierName}. Consulte o resumo de ${formatDate(payable.startDate)} a ${formatDate(payable.endDate)}:\n${issued.url}\n\nSem senha: só o resumo, sem valores.\nCom senha (acesso completo, incluindo contas a pagar):\nIdentificador: ${issued.identifier}\nSenha: ${issued.password}`;
+        generatedSupplierAccessText = `Olá, ${issued.supplierName}. Consulte o resumo de ${formatDate(payable.startDate)} a ${formatDate(payable.endDate)}:
+${issued.url}
+
+Sem senha: só o resumo, sem valores.
+Com senha (acesso completo, incluindo contas a pagar):
+Identificador: ${issued.identifier}
+Senha: ${issued.password}`;
         await window.persistStateNow();
       } catch (error) {
         console.error(error);
@@ -2062,6 +2070,24 @@
       }
     }
     showSupplierTab("payables"); openSupplierReport(payable);
+    return { ok: true };
+  }
+
+  byId("supplierPayableForm").addEventListener("submit", async (event) => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!syncSupplierSearchField(form)) {
+      showAppAlert("Selecione um fornecedor válido da lista.", { type: "warning" });
+      form.elements.supplierSearch.focus();
+      return;
+    }
+    const data = new FormData(form);
+    const result = await generateSupplierPayable({
+      supplierId: data.get("supplierId"), startDate: data.get("startDate"), endDate: data.get("endDate"),
+      generatePortalLink: data.get("generatePortalLink") === "on", showEntries: data.get("showEntries") === "on"
+    }, { onCommitted: () => form.closest("dialog").close() });
+    if (!result.ok) showAppAlert(result.error, { type: "warning" });
   });
 
   byId("supplierPaymentForm").addEventListener("submit", (event) => {
@@ -2570,6 +2596,7 @@
     removeClientSupplierServiceById,
     // Para o React (src/adminDialogs): gravacao e as mesmas buscas/rotulos do dialogo antigo.
     saveSupplierEntry,
+    generateSupplierPayable,
     saveSupplier,
     saveSupplierService,
     defaultSupplier,
