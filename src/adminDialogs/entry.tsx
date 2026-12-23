@@ -14,6 +14,7 @@ import type { Client, ServiceEntry } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ContinueEntryDialog, type ContinueEntryOpenArgs } from "@/adminDialogs/ContinueEntryDialog";
+import { BillingReportDialog, type BillingReportOpenArgs } from "@/adminDialogs/BillingReportDialog";
 import { ReferenceHistoryDialog, type ReferenceHistoryOpenArgs, type ReferenceHistoryData } from "@/adminDialogs/ReferenceHistoryDialog";
 import { NotificationsDialog, type NotificationsOpenArgs } from "@/adminDialogs/NotificationsDialog";
 import { PaymentDetailDialog, type PaymentDetailOpenArgs } from "@/adminDialogs/PaymentDetailDialog";
@@ -63,6 +64,7 @@ function AdminDialogsHost() {
   const [paymentDetail, setPaymentDetail] = useState<PaymentDetailOpenArgs | null>(null);
   const [notifications, setNotifications] = useState<NotificationsOpenArgs | null>(null);
   const [continueEntry, setContinueEntry] = useState<ContinueEntryOpenArgs | null>(null);
+  const [billingReport, setBillingReport] = useState<BillingReportOpenArgs | null>(null);
   const [referenceHistory, setReferenceHistory] = useState<ReferenceHistoryOpenArgs | null>(null);
   const [cancelService, setCancelService] = useState<CancelServiceOpenArgs | null>(null);
   const [deleteService, setDeleteService] = useState<DeleteServiceOpenArgs | null>(null);
@@ -166,7 +168,12 @@ function AdminDialogsHost() {
     window.openReactReferenceHistory = (data, allowRemoveDuplicates, resolve) => {
       setReferenceHistory({ key: Date.now(), data, allowRemoveDuplicates, resolve });
     };
+    // Chamado por openBillingReport (app.js): "Relatório de cobrança".
+    window.openReactBillingReport = (billingId) => {
+      setBillingReport({ key: Date.now(), billingId });
+    };
     return () => {
+      delete window.openReactBillingReport;
       delete window.openReactReferenceHistory;
       delete window.openReactSupplierServicesList;
       delete window.openReactRequesters;
@@ -256,6 +263,13 @@ function AdminDialogsHost() {
           key={notifications.key}
           args={notifications}
           onClosed={() => setNotifications((current) => (current?.key === notifications.key ? null : current))}
+        />
+      )}
+      {billingReport && (
+        <BillingReportDialog
+          key={billingReport.key}
+          args={billingReport}
+          onClosed={() => setBillingReport((current) => (current?.key === billingReport.key ? null : current))}
         />
       )}
       {referenceHistory && (
@@ -376,6 +390,7 @@ declare global {
     openReactPaymentDetail?: (kind: "client" | "supplier", payment: PaymentRecord | SupplierPaymentRecord) => void;
     openReactNotifications?: () => void;
     openReactContinueEntry?: (resolve: (choice: string) => void) => void;
+    openReactBillingReport?: (billingId: string) => void;
     openReactReferenceHistory?: (data: ReferenceHistoryData, allowRemoveDuplicates: boolean, resolve: (action: string) => void) => void;
     openReactRequesters?: (clientId: string) => void;
     openReactSupplierServicesList?: (supplierId: string) => void;

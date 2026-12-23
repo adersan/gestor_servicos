@@ -5093,8 +5093,10 @@ async function shareBillingByWhatsAppAndRecord(billing) {
   return mode;
 }
 
-function openBillingReport(billingId) {
+// Dados do relatorio de cobranca: a janela antiga (HTML) e a React desenham a partir disto.
+function billingReportData(billingId) {
   const billing = state.billings.find((item) => item.id === billingId);
+  if (!billing) return null;
   const client = clientById(billing.clientId);
   const details = billingDetails(billing);
   const maxValue = Math.max(details.serviceTotal, details.paymentTotal, Math.abs(details.previousBalance), 1);
@@ -5104,12 +5106,47 @@ function openBillingReport(billingId) {
     : state.paymentMethods.filter((method) =>
       selectedMethodIds.length ? selectedMethodIds.includes(method.id) : method.active);
   const laterPayments = state.payments.filter((payment) => paymentWasAfterBilling(payment, billing));
-  const requesterGroups = requesterServiceSummary(details.services);
+  const dmy = (value) => String(value || "").split("-").reverse().join("/");
+  return {
+    id: billing.id,
+    numberLabel: billing.billingNumber ? ` #${billing.billingNumber}` : "",
+    clientName: client?.name || "",
+    period: `${dmy(billing.startDate)} a ${dmy(billing.endDate)}`,
+    status: billingCurrentStatus(billing),
+    openAmount: billingOpenAmount(billing),
+    previousBalance: details.previousBalance,
+    serviceTotal: details.serviceTotal,
+    paymentTotal: details.paymentTotal,
+    laterTotal: laterPayments.reduce((sum, item) => sum + Number(item.amount), 0),
+    barWidths: {
+      previous: Math.abs(details.previousBalance) / maxValue * 100,
+      service: details.serviceTotal / maxValue * 100,
+      payment: details.paymentTotal / maxValue * 100,
+    },
+    requesterGroups: requesterServiceSummary(details.services),
+    services: details.services.map((item) => ({
+      id: item.id,
+      date: dmy(item.date),
+      description: item.description,
+      reference: item.reference || "-",
+      amount: item.amount,
+    })),
+    methods: methods.map((method) => ({ id: method.id, name: method.name, type: method.type, details: method.details || "", link: method.link || "" })),
+  };
+}
+
+function openBillingReport(billingId) {
+  const data = billingReportData(billingId);
+  if (!data) return;
+  if (reactDialogEnabled("gestor-servicos-react-relatorio-cobranca", "openReactBillingReport")) {
+    window.openReactBillingReport(billingId);
+    return;
+  }
   function serviceTable(items) {
     const rows = items.map((item) => `<tr>
-      <td>${item.date.split("-").reverse().join("/")}</td>
+      <td>${item.date}</td>
       <td title="${escapeHtml(item.description)}">${escapeHtml(item.description)}</td>
-      <td title="${escapeHtml(item.reference || "-")}">${escapeHtml(item.reference || "-")}</td>
+      <td title="${escapeHtml(item.reference)}">${escapeHtml(item.reference)}</td>
       <td>${money.format(item.amount)}</td>
     </tr>`).join("");
     return `<table class="report-service-table">
@@ -5117,44 +5154,44 @@ function openBillingReport(billingId) {
       <tbody>${rows || `<tr><td colspan="4">-</td></tr>`}</tbody>
     </table>`;
   }
-  const serviceRows = details.services.length
-    ? serviceTable(details.services)
+  const serviceRows = data.services.length
+    ? serviceTable(data.services)
     : `<p class="meta">Nenhum serviço neste período.</p>`;
-  const requesterRows = requesterGroups.length ? requesterGroups.map((group) => `
+  const requesterRows = data.requesterGroups.length ? data.requesterGroups.map((group) => `
     <article class="requester-summary-card">
       <div><strong>${escapeHtml(group.requester)}</strong><span>${group.count} serviço(s) - ${money.format(group.total)}</span></div>
       <ul>${group.services.map((service) => `<li>${escapeHtml(service.name)}: ${service.count} - ${money.format(service.total)}</li>`).join("")}</ul>
     </article>`).join("") : `<p class="meta">Nenhum solicitante informado neste período.</p>`;
-  const methodRows = methods.length ? methods.map((method) => `
+  const methodRows = data.methods.length ? data.methods.map((method) => `
     <div class="payment-option">
       <strong>${escapeHtml(method.name)} (${escapeHtml(method.type)})</strong>
-      <span>${escapeHtml(method.details || "")}</span>
+      <span>${escapeHtml(method.details)}</span>
       ${method.link ? `<br><a href="${escapeHtml(method.link)}" target="_blank">Abrir link de pagamento</a>` : ""}
     </div>`).join("") : `<p class="meta">Nenhuma forma de pagamento ativa.</p>`;
 
   document.getElementById("reportContent").innerHTML = `<section class="report">
     <div class="report-actions">
       <button class="primary" data-print-report>Imprimir / Salvar PDF</button>
-      <button class="secondary whatsapp-action" data-share-whatsapp="${billing.id}">WhatsApp</button>
-      <button class="secondary" data-share-report="${billing.id}">Compartilhar relatório</button>
+      <button class="secondary whatsapp-action" data-share-whatsapp="${data.id}">WhatsApp</button>
+      <button class="secondary" data-share-report="${data.id}">Compartilhar relatório</button>
       <button class="secondary" data-close-report>Cancelar</button>
       <button class="icon-button" data-close-report>×</button>
     </div>
     <header class="report-header">
-      <div><span class="eyebrow">Relatório de cobrança${billing.billingNumber ? ` #${billing.billingNumber}` : ""}</span><h2>${escapeHtml(client?.name || "")}</h2><p class="meta">${billing.startDate.split("-").reverse().join("/")} a ${billing.endDate.split("-").reverse().join("/")}</p></div>
-      <div><span class="meta">${billingCurrentStatus(billing)}</span><strong class="hero-value" style="font-size:36px">${money.format(billingOpenAmount(billing))}</strong></div>
+      <div><span class="eyebrow">Relatório de cobrança${data.numberLabel}</span><h2>${escapeHtml(data.clientName)}</h2><p class="meta">${data.period}</p></div>
+      <div><span class="meta">${data.status}</span><strong class="hero-value" style="font-size:36px">${money.format(data.openAmount)}</strong></div>
     </header>
     <div class="report-summary">
-      <article><span class="meta">Saldo anterior</span><strong>${money.format(details.previousBalance)}</strong></article>
-      <article><span class="meta">Serviços</span><strong>${money.format(details.serviceTotal)}</strong></article>
-      <article><span class="meta">Pagamentos</span><strong>${money.format(details.paymentTotal)}</strong></article>
-      <article><span class="meta">Baixas após cobrança</span><strong>${money.format(laterPayments.reduce((sum, item) => sum + Number(item.amount), 0))}</strong></article>
+      <article><span class="meta">Saldo anterior</span><strong>${money.format(data.previousBalance)}</strong></article>
+      <article><span class="meta">Serviços</span><strong>${money.format(data.serviceTotal)}</strong></article>
+      <article><span class="meta">Pagamentos</span><strong>${money.format(data.paymentTotal)}</strong></article>
+      <article><span class="meta">Baixas após cobrança</span><strong>${money.format(data.laterTotal)}</strong></article>
     </div>
     <h3>Resumo gráfico</h3>
     <div class="chart">
-      <div class="chart-row"><span>Saldo anterior</span><div class="chart-track"><div class="chart-bar" style="width:${Math.abs(details.previousBalance) / maxValue * 100}%"></div></div><strong>${money.format(details.previousBalance)}</strong></div>
-      <div class="chart-row"><span>Serviços</span><div class="chart-track"><div class="chart-bar" style="width:${details.serviceTotal / maxValue * 100}%"></div></div><strong>${money.format(details.serviceTotal)}</strong></div>
-      <div class="chart-row"><span>Pagamentos</span><div class="chart-track"><div class="chart-bar credit" style="width:${details.paymentTotal / maxValue * 100}%"></div></div><strong>${money.format(details.paymentTotal)}</strong></div>
+      <div class="chart-row"><span>Saldo anterior</span><div class="chart-track"><div class="chart-bar" style="width:${data.barWidths.previous}%"></div></div><strong>${money.format(data.previousBalance)}</strong></div>
+      <div class="chart-row"><span>Serviços</span><div class="chart-track"><div class="chart-bar" style="width:${data.barWidths.service}%"></div></div><strong>${money.format(data.serviceTotal)}</strong></div>
+      <div class="chart-row"><span>Pagamentos</span><div class="chart-track"><div class="chart-bar credit" style="width:${data.barWidths.payment}%"></div></div><strong>${money.format(data.paymentTotal)}</strong></div>
     </div>
     <h3>Resumo por solicitante</h3>
     <div class="requester-summary-list">${requesterRows}</div>
@@ -12784,7 +12821,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=317").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=318").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
