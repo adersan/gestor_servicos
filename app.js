@@ -12692,7 +12692,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=310").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=311").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

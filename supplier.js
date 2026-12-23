@@ -1631,6 +1631,10 @@
   });
 
   function openAccess() {
+    if (localStorage.getItem("gestor-servicos-react-acesso-fornecedor") !== "0" && typeof window.openReactSupplierAccess === "function") {
+      window.openReactSupplierAccess();
+      return;
+    }
     const form = byId("supplierAccessForm");
     form.reset();
     generatedSupplierAccessUrl = "";
@@ -2236,6 +2240,57 @@ Senha: ${issued.password}`;
     if (!result.ok) showAppAlert(result.error, { type: "warning" });
   });
 
+  // Geracao do link do fornecedor (dialogo antigo e React em src/adminDialogs). Recebe
+  // { supplierId, startDate, endDate, validDays, canEdit, canMarkDone, canCancel, showLinkedNotes,
+  // showEntries }. Devolve { ok:true, url, text, identifier, password, supplierName } ou { ok:false, error }.
+  async function generateSupplierAccess(input) {
+    if (!supplierById(input.supplierId)) return { ok: false, error: "Selecione um fornecedor válido da lista.", kind: "warning", field: "supplierSearch" };
+    try {
+      const session = await window.supabaseClient.auth.getSession();
+      const accessToken = session.data.session?.access_token;
+      if (!accessToken) throw new Error("Sua sessão administrativa expirou. Entre novamente no sistema.");
+      const response = await fetch("/.netlify/functions/issue-supplier-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          supplierId: input.supplierId,
+          startDate: input.startDate,
+          endDate: input.endDate,
+          validDays: input.validDays,
+          canEdit: Boolean(input.canEdit),
+          canMarkDone: Boolean(input.canMarkDone),
+          canCancel: Boolean(input.canCancel),
+          showLinkedNotes: Boolean(input.showLinkedNotes),
+          showEntries: Boolean(input.showEntries),
+          replaceExisting: true
+        })
+      });
+      const responseText = await response.text();
+      let result = {};
+      try { result = responseText ? JSON.parse(responseText) : {}; } catch {}
+      if (!response.ok) throw new Error(result.error || `Não foi possível gerar o link (HTTP ${response.status}).`);
+      if (!result.accessCode) throw new Error("O servidor não retornou o código de acesso.");
+
+      const url = `${location.origin}/fornecedor.html?acesso=${encodeURIComponent(result.accessCode)}`;
+      const text = `Olá, ${result.supplierName}. Acompanhe os serviços de ${formatDate(input.startDate)} a ${formatDate(input.endDate)}:\n${url}\n\nSem senha: só os serviços, sem valores.\nCom senha (acesso completo, incluindo contas a pagar):\nIdentificador: ${result.identifier}\nSenha: ${result.password}`;
+      generatedSupplierAccessUrl = url;
+      generatedSupplierAccessText = text;
+      if (accessTabState === "links") renderSupplierLinksPanel();
+      return { ok: true, url, text, identifier: result.identifier, password: result.password, supplierName: result.supplierName };
+    } catch (error) {
+      console.error(error);
+      return { ok: false, error: error.message || "Não foi possível gerar o link do fornecedor.", kind: "error" };
+    }
+  }
+
+  function shareSupplierAccessViaWhatsApp(text) {
+    const link = document.createElement("a");
+    link.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.click();
+  }
+
   byId("supplierAccessForm").addEventListener("submit", async (event) => {
     if (event.submitter?.value === "cancel") return;
     event.preventDefault();
@@ -2253,47 +2308,30 @@ Senha: ${issued.password}`;
     submitButton.textContent = "Gerando...";
     errorBox.classList.add("hidden");
     resultBox.classList.add("hidden");
-
     try {
-      const session = await window.supabaseClient.auth.getSession();
-      const accessToken = session.data.session?.access_token;
-      if (!accessToken) throw new Error("Sua sessão administrativa expirou. Entre novamente no sistema.");
-      const response = await fetch("/.netlify/functions/issue-supplier-link", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({
-          supplierId: data.get("supplierId"),
-          startDate: data.get("startDate"),
-          endDate: data.get("endDate"),
-          validDays: data.get("validDays"),
-          canEdit: data.get("canEdit") === "on",
-          canMarkDone: data.get("canMarkDone") === "on",
-          canCancel: data.get("canCancel") === "on",
-          showLinkedNotes: data.get("showLinkedNotes") === "on",
-          showEntries: data.get("showEntries") === "on",
-          replaceExisting: true
-        })
+      const result = await generateSupplierAccess({
+        supplierId: data.get("supplierId"),
+        startDate: data.get("startDate"),
+        endDate: data.get("endDate"),
+        validDays: data.get("validDays"),
+        canEdit: data.get("canEdit") === "on",
+        canMarkDone: data.get("canMarkDone") === "on",
+        canCancel: data.get("canCancel") === "on",
+        showLinkedNotes: data.get("showLinkedNotes") === "on",
+        showEntries: data.get("showEntries") === "on"
       });
-      const responseText = await response.text();
-      let result = {};
-      try { result = responseText ? JSON.parse(responseText) : {}; } catch {}
-      if (!response.ok) throw new Error(result.error || `Não foi possível gerar o link (HTTP ${response.status}).`);
-      if (!result.accessCode) throw new Error("O servidor não retornou o código de acesso.");
-
-      generatedSupplierAccessUrl = `${location.origin}/fornecedor.html?acesso=${encodeURIComponent(result.accessCode)}`;
-      generatedSupplierAccessText = `Olá, ${result.supplierName}. Acompanhe os serviços de ${formatDate(data.get("startDate"))} a ${formatDate(data.get("endDate"))}:\n${generatedSupplierAccessUrl}\n\nSem senha: só os serviços, sem valores.\nCom senha (acesso completo, incluindo contas a pagar):\nIdentificador: ${result.identifier}\nSenha: ${result.password}`;
+      if (!result.ok) {
+        errorBox.textContent = result.error;
+        errorBox.classList.remove("hidden");
+        submitButton.textContent = "Tentar novamente";
+        return;
+      }
       byId("supplierAccessStatus").textContent = `Link de ${result.supplierName} gerado com sucesso`;
-      byId("supplierAccessLink").textContent = generatedSupplierAccessUrl;
+      byId("supplierAccessLink").textContent = result.url;
       byId("supplierAccessIdentifier").textContent = result.identifier;
       byId("supplierAccessPassword").textContent = result.password;
       resultBox.classList.remove("hidden");
       submitButton.textContent = "Gerar novo link";
-      if (accessTabState === "links") renderSupplierLinksPanel();
-    } catch (error) {
-      console.error(error);
-      errorBox.textContent = error.message || "Não foi possível gerar o link do fornecedor.";
-      errorBox.classList.remove("hidden");
-      submitButton.textContent = "Tentar novamente";
     } finally {
       submitButton.disabled = false;
     }
@@ -2469,11 +2507,7 @@ Senha: ${issued.password}`;
     if (copySupplierPix) await copyText(copySupplierPix.dataset.copySupplierPix, "Chave PIX");
     const whatsappSupplierAccess = event.target.closest("[data-whatsapp-supplier-access]");
     if (whatsappSupplierAccess && generatedSupplierAccessText) {
-      const link = document.createElement("a");
-      link.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(generatedSupplierAccessText)}`;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.click();
+      shareSupplierAccessViaWhatsApp(generatedSupplierAccessText);
     }
     const addClientSupplierServiceButton = event.target.closest("#addSupplierServiceButton");
     if (addClientSupplierServiceButton) addClientSupplierService();
@@ -2651,6 +2685,8 @@ Senha: ${issued.password}`;
   }
 
   window.supplierModule = {
+    generateSupplierAccess,
+    shareSupplierAccessViaWhatsApp,
     render,
     resetClientEntryOptions,
     clientEntrySelection,

@@ -167,6 +167,8 @@ export interface SupplierModuleBridge {
   supplierPaymentHintFor: (supplierId: string) => { payableId: string; text: string };
   payableOpen: (payable: SupplierPayableRecord) => number;
   generateSupplierPayable: (input: PayableInput, opts: { onCommitted?: () => void }) => Promise<SaveResult>;
+  generateSupplierAccess: (input: { supplierId: string; startDate: string; endDate: string; validDays: string; canEdit: boolean; canMarkDone: boolean; canCancel: boolean; showLinkedNotes: boolean; showEntries: boolean }) => Promise<{ ok: true; url: string; text: string; identifier: string; password: string; supplierName: string } | { ok: false; error: string }>;
+  shareSupplierAccessViaWhatsApp: (text: string) => void;
   saveSupplier: (input: SupplierInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveSupplierService: (input: SupplierServiceInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveSupplierEntry: (input: SupplierEntryInput, opts: { onCommitted?: () => void }) => Promise<SaveResult>;
