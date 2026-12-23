@@ -21,7 +21,9 @@ export interface BillingRecord {
   endDate: string;
 }
 
-export interface PaymentMethodRecord { id: string; name: string; type?: string; active?: boolean }
+export interface PaymentMethodRecord { id: string; name: string; type?: string; active?: boolean; details?: string; link?: string }
+export interface PaymentMethodInput { methodId: string; type: string; name: string; details: string; link: string; active: boolean }
+export interface PriceTableInput { originalName: string; name: string }
 
 export interface BillingInput {
   clientId?: string;
@@ -207,6 +209,8 @@ interface Bridge {
   currentOperationalWeek: () => { startDate: string; endDate: string };
   saveClient: (input: ClientInput, opts: { onCommitted?: () => void }) => SaveResult;
   formatCpfCnpjInput: (value: string) => string;
+  savePaymentMethod: (input: PaymentMethodInput, opts: { onCommitted?: () => void }) => SaveResult;
+  savePriceTable: (input: PriceTableInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveCatalogItem: (input: CatalogInput, opts: { onCommitted?: () => void }) => SaveResult;
   nextCatalogCode: () => string;
   searchableText: (...values: unknown[]) => string;

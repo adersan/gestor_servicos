@@ -4512,7 +4512,18 @@ function openPaymentLinkForm() {
   if (!paymentLinkWizard.isActive()) setTimeout(() => form.elements.clientSearch.focus(), 0);
 }
 
+// "Forma de pagamento" e "Tabela de precos" em React (src/adminDialogs): ligados por padrao para
+// todos desde 2026-12-22; ?newFormaPagamento=0 / ?newTabelaPrecos=0 voltam aos antigos naquele
+// aparelho. Sem o pacote React, caem nos antigos.
+function reactDialogEnabled(flagKey, openerName) {
+  return localStorage.getItem(flagKey) !== "0" && typeof window[openerName] === "function";
+}
+
 function openPaymentMethodForm(method = null) {
+  if (reactDialogEnabled("gestor-servicos-react-forma-pagamento", "openReactPaymentMethod")) {
+    window.openReactPaymentMethod(method);
+    return;
+  }
   const form = document.getElementById("paymentMethodForm");
   form.reset();
   form.elements.methodId.value = method?.id || "";
@@ -5500,12 +5511,7 @@ document.addEventListener("click", async (event) => {
     else if (dialogButton.dataset.dialog === "paymentDialog") openPaymentForm();
     else if (dialogButton.dataset.dialog === "paymentLinkDialog") openPaymentLinkForm();
     else if (dialogButton.dataset.dialog === "paymentMethodDialog") openPaymentMethodForm();
-    else if (dialogButton.dataset.dialog === "priceTableDialog") {
-      const form = document.getElementById("priceTableForm");
-      form.reset();
-      document.getElementById("priceTableDialogTitle").textContent = "Nova tabela";
-      document.getElementById("priceTableDialog").showModal();
-    }
+    else if (dialogButton.dataset.dialog === "priceTableDialog") openPriceTableForm();
     else if ((dialogButton.dataset.dialog === "billingDialog" || dialogButton.dataset.dialog === "billingBatchDialog") && reactBillingEnabled()) {
       window.openReactBilling(dialogButton.dataset.dialog === "billingBatchDialog");
     }
@@ -5573,14 +5579,7 @@ document.addEventListener("click", async (event) => {
   }
 
   const editTable = event.target.closest("[data-edit-table]");
-  if (editTable) {
-    const form = document.getElementById("priceTableForm");
-    form.reset();
-    form.elements.originalName.value = editTable.dataset.editTable;
-    form.elements.name.value = editTable.dataset.editTable;
-    document.getElementById("priceTableDialogTitle").textContent = "Editar tabela";
-    document.getElementById("priceTableDialog").showModal();
-  }
+  if (editTable) openPriceTableForm(editTable.dataset.editTable);
   const deleteTable = event.target.closest("[data-delete-table]");
   if (deleteTable) {
     const name = deleteTable.dataset.deleteTable;
@@ -5983,15 +5982,27 @@ document.getElementById("clientForm").addEventListener("submit", (event) => {
   }
 });
 
-document.getElementById("priceTableForm").addEventListener("submit", (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  const originalName = data.get("originalName");
-  const name = data.get("name").trim();
-  if (state.priceTables.some((table) => table === name && table !== originalName)) {
-    showAppAlert("Já existe uma tabela com este nome.", { type: "warning" });
+function openPriceTableForm(originalName = "") {
+  if (reactDialogEnabled("gestor-servicos-react-tabela-precos", "openReactPriceTable")) {
+    window.openReactPriceTable(originalName);
     return;
+  }
+  const form = document.getElementById("priceTableForm");
+  form.reset();
+  form.elements.originalName.value = originalName;
+  form.elements.name.value = originalName;
+  document.getElementById("priceTableDialogTitle").textContent = originalName ? "Editar tabela" : "Nova tabela";
+  document.getElementById("priceTableDialog").showModal();
+}
+
+// Gravacao da tabela de precos (dialogo antigo e React). Recebe { originalName, name }; renomear
+// leva junto os clientes e os precos do catalogo. Devolve { ok:false, error, field } ou { ok:true }.
+function savePriceTable(input, { onCommitted } = {}) {
+  const originalName = input.originalName || "";
+  const name = String(input.name || "").trim();
+  if (!name) return { ok: false, error: "Informe o nome da tabela.", field: "name" };
+  if (state.priceTables.some((table) => table === name && table !== originalName)) {
+    return { ok: false, error: "Já existe uma tabela com este nome.", field: "name" };
   }
   if (originalName) {
     state.priceTables = state.priceTables.map((table) => table === originalName ? name : table);
@@ -6005,10 +6016,21 @@ document.getElementById("priceTableForm").addEventListener("submit", (event) => 
     state.priceTables.push(name);
     state.catalog = state.catalog.map((item) => ({ ...item, prices: { ...item.prices, [name]: 0 } }));
   }
-  event.currentTarget.reset();
-  event.currentTarget.closest("dialog").close();
+  onCommitted?.();
   saveState();
   showAppAlert(originalName ? "Tabela atualizada com sucesso." : "Tabela cadastrada com sucesso.", { type: "success" });
+  return { ok: true };
+}
+
+document.getElementById("priceTableForm").addEventListener("submit", (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const result = savePriceTable({ originalName: data.get("originalName"), name: data.get("name") }, {
+    onCommitted: () => { form.reset(); form.closest("dialog").close(); }
+  });
+  if (!result.ok) showAppAlert(result.error, { type: "warning" });
 });
 
 (() => {
@@ -6614,26 +6636,41 @@ document.getElementById("paymentForm").addEventListener("submit", (event) => {
   }
 });
 
-document.getElementById("paymentMethodForm").addEventListener("submit", (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
+// Gravacao da forma de pagamento (dialogo antigo e React em src/adminDialogs). Recebe
+// { methodId, type, name, details, link, active }; devolve { ok:false, error, field } ou { ok:true }.
+function savePaymentMethod(input, { onCommitted } = {}) {
+  if (!String(input.name || "").trim()) return { ok: false, error: "Informe o nome para exibição.", field: "name" };
   const method = {
-    id: data.get("methodId") || crypto.randomUUID(),
-    type: data.get("type"),
-    name: data.get("name"),
-    details: data.get("details"),
-    link: data.get("link"),
-    active: data.get("active") === "on"
+    id: input.methodId || crypto.randomUUID(),
+    type: input.type,
+    name: input.name,
+    details: input.details,
+    link: input.link,
+    active: Boolean(input.active)
   };
   const index = state.paymentMethods.findIndex((item) => item.id === method.id);
   const isNewMethod = index < 0;
   if (index >= 0) state.paymentMethods[index] = method;
   else state.paymentMethods.push(method);
-  event.currentTarget.reset();
-  event.currentTarget.closest("dialog").close();
+  onCommitted?.();
   saveState();
   showAppAlert(isNewMethod ? "Forma de pagamento cadastrada com sucesso." : "Forma de pagamento atualizada com sucesso.", { type: "success" });
+  return { ok: true };
+}
+
+document.getElementById("paymentMethodForm").addEventListener("submit", (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const result = savePaymentMethod({
+    methodId: data.get("methodId"), type: data.get("type"), name: data.get("name"),
+    details: data.get("details"), link: data.get("link"), active: data.get("active") === "on"
+  }, { onCommitted: () => { form.reset(); form.closest("dialog").close(); } });
+  if (!result.ok) {
+    showAppAlert(result.error, { type: "warning" });
+    form.elements[result.field]?.focus();
+  }
 });
 
 document.getElementById("trackingForm").addEventListener("submit", async (event) => {
@@ -12563,7 +12600,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=306").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=307").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

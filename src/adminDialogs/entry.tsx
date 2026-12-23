@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import type {
-  BillingRecord, CatalogRecord, PaymentRecord, SupplierEntryRecord, SupplierFormRecord, SupplierPayableRecord,
+  BillingRecord, CatalogRecord, PaymentMethodRecord, PaymentRecord, SupplierEntryRecord, SupplierFormRecord, SupplierPayableRecord,
   SupplierPaymentRecord, SupplierServiceRecord
 } from "@/adminDialogs/bridge";
 import type { Client } from "@/types/global";
@@ -15,6 +15,7 @@ import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialo
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
+import { PaymentMethodDialog, PriceTableDialog, type PaymentMethodOpenArgs, type PriceTableOpenArgs } from "@/adminDialogs/SmallFormDialogs";
 import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
 import { SupplierPayableDialog, type SupplierPayableOpenArgs } from "@/adminDialogs/SupplierPayableDialog";
 import {
@@ -37,6 +38,8 @@ function AdminDialogsHost() {
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOpenArgs | null>(null);
+  const [priceTable, setPriceTable] = useState<PriceTableOpenArgs | null>(null);
   const [supplierPayment, setSupplierPayment] = useState<SupplierPaymentOpenArgs | null>(null);
   const [supplierAdvance, setSupplierAdvance] = useState<SupplierAdvancePaymentOpenArgs | null>(null);
   const [supplierPayable, setSupplierPayable] = useState<SupplierPayableOpenArgs | null>(null);
@@ -81,7 +84,15 @@ function AdminDialogsHost() {
     window.openReactSupplierAdvancePayment = (item = null) => {
       setSupplierAdvance({ key: Date.now(), item: item || null });
     };
+    // Chamados por openPaymentMethodForm/openPriceTableForm (app.js).
+    window.openReactPaymentMethod = (item = null) => {
+      setPaymentMethod({ key: Date.now(), item: item || null });
+    };
+    window.openReactPriceTable = (originalName = "") => {
+      setPriceTable({ key: Date.now(), originalName: originalName || "" });
+    };
     return () => {
+      delete window.openReactPaymentMethod; delete window.openReactPriceTable;
       delete window.openReactSupplierPayment; delete window.openReactSupplierAdvancePayment;
       delete window.openReactSupplierPayable;
       delete window.openReactSupplierForm; delete window.openReactSupplierServiceForm;
@@ -118,6 +129,20 @@ function AdminDialogsHost() {
           key={supplierEntry.key}
           args={supplierEntry}
           onClosed={() => setSupplierEntry((current) => (current?.key === supplierEntry.key ? null : current))}
+        />
+      )}
+      {paymentMethod && (
+        <PaymentMethodDialog
+          key={paymentMethod.key}
+          args={paymentMethod}
+          onClosed={() => setPaymentMethod((current) => (current?.key === paymentMethod.key ? null : current))}
+        />
+      )}
+      {priceTable && (
+        <PriceTableDialog
+          key={priceTable.key}
+          args={priceTable}
+          onClosed={() => setPriceTable((current) => (current?.key === priceTable.key ? null : current))}
         />
       )}
       {supplierPayment && (
@@ -178,6 +203,8 @@ declare global {
     openReactCatalogForm?: (item?: CatalogRecord | null) => void;
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
     openReactSupplierPayable?: () => void;
+    openReactPaymentMethod?: (item?: PaymentMethodRecord | null) => void;
+    openReactPriceTable?: (originalName?: string) => void;
     openReactSupplierPayment?: (payable: SupplierPayableRecord, mode?: string) => void;
     openReactSupplierAdvancePayment?: (item?: SupplierPaymentRecord | null) => void;
     openReactSupplierForm?: (item?: SupplierFormRecord | null) => void;
