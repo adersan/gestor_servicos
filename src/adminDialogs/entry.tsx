@@ -29,6 +29,7 @@ import {
 import { PaymentLinkDialog, type PaymentLinkOpenArgs } from "@/adminDialogs/PaymentLinkDialog";
 import { PaymentMethodDialog, PriceTableDialog, type PaymentMethodOpenArgs, type PriceTableOpenArgs } from "@/adminDialogs/SmallFormDialogs";
 import { RequestersDialog, type RequestersOpenArgs } from "@/adminDialogs/RequestersDialog";
+import { SupplierServicesListDialog, type SupplierServicesListOpenArgs } from "@/adminDialogs/SupplierServicesListDialog";
 import { SupplierAccessDialog, type SupplierAccessOpenArgs } from "@/adminDialogs/SupplierAccessDialog";
 import { TrackingDialog, type TrackingOpenArgs } from "@/adminDialogs/TrackingDialog";
 import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
@@ -54,6 +55,7 @@ function AdminDialogsHost() {
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
   const [requesters, setRequesters] = useState<RequestersOpenArgs | null>(null);
+  const [servicesList, setServicesList] = useState<SupplierServicesListOpenArgs | null>(null);
   const [supplierAccess, setSupplierAccess] = useState<SupplierAccessOpenArgs | null>(null);
   const [tracking, setTracking] = useState<TrackingOpenArgs | null>(null);
   const [paymentLink, setPaymentLink] = useState<PaymentLinkOpenArgs | null>(null);
@@ -154,7 +156,12 @@ function AdminDialogsHost() {
     window.openReactRequesters = (clientId) => {
       setRequesters({ key: Date.now(), clientId });
     };
+    // Chamado por openSupplierServicesList (supplier.js): lista "Serviços do fornecedor".
+    window.openReactSupplierServicesList = (supplierId) => {
+      setServicesList({ key: Date.now(), supplierId });
+    };
     return () => {
+      delete window.openReactSupplierServicesList;
       delete window.openReactRequesters;
       delete window.openReactSupplierAccess;
       delete window.openReactTracking;
@@ -207,6 +214,13 @@ function AdminDialogsHost() {
           key={requesters.key}
           args={requesters}
           onClosed={() => setRequesters((current) => (current?.key === requesters.key ? null : current))}
+        />
+      )}
+      {servicesList && (
+        <SupplierServicesListDialog
+          key={servicesList.key}
+          args={servicesList}
+          onClosed={() => setServicesList((current) => (current?.key === servicesList.key ? null : current))}
         />
       )}
       {supplierAccess && (
@@ -349,6 +363,7 @@ declare global {
     openReactNotifications?: () => void;
     openReactContinueEntry?: (resolve: (choice: string) => void) => void;
     openReactRequesters?: (clientId: string) => void;
+    openReactSupplierServicesList?: (supplierId: string) => void;
     openReactSupplierAccess?: () => void;
     openReactTracking?: (clientId?: string) => void;
     openReactCancelService?: (entry: ServiceEntry) => void;

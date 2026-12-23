@@ -176,6 +176,8 @@ export interface SupplierModuleBridge {
   supplierOptionLabel: (supplier?: SupplierRecord | null) => string;
   supplierServiceOptionLabel: (service?: SupplierServiceRecord | null) => string;
   supplierServiceById: (id: string) => SupplierServiceRecord | undefined;
+  deleteSupplierServices: (ids: string[]) => Promise<number>;
+  openSupplierService: (item: SupplierServiceRecord | null, presetSupplierId?: string) => void;
   findSupplierByText: (value: string) => SupplierRecord | null;
   findSupplierServiceByText: (supplierId: string, value: string) => SupplierServiceRecord | null;
   supplierPaymentDetailData: (payment: SupplierPaymentRecord) => PaymentDetailData;

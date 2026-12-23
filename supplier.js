@@ -323,6 +323,8 @@
   }
 
   function renderSupplierServicesDialogList() {
+    // A janela React da lista se redesenha sozinha quando os dados mudam.
+    if (typeof window.refreshReactSupplierServicesList === "function") window.refreshReactSupplierServicesList();
     if (!servicesDialogSupplierId) return;
     const search = normalized(byId("supplierServicesDialogSearch").value);
     const services = state.supplierServices.filter((item) =>
@@ -333,7 +335,34 @@
     updateSupplierServicesSelectionUI();
   }
 
+  // Exclusao em lote de servicos do fornecedor (lista "Servicos do fornecedor"): usada pela janela
+  // antiga e pela React. Servicos que ja tem lancamento sao mantidos. Devolve quantos foram excluidos.
+  async function deleteSupplierServices(ids) {
+    const blocked = ids.filter((id) => state.supplierEntries.some((item) => item.supplierServiceId === id));
+    const deletable = ids.filter((id) => !blocked.includes(id));
+    if (!deletable.length) {
+      showAppAlert("Os serviços selecionados já possuem lançamentos e não podem ser excluídos.", { type: "warning" });
+      return 0;
+    }
+    if (!(await showAppConfirm(`Excluir ${deletable.length} serviço(s) selecionado(s)?${blocked.length ? `
+
+${blocked.length} serviço(s) já possuem lançamentos e serão mantidos.` : ""}`))) return 0;
+    state.supplierServices = state.supplierServices.filter((item) => !deletable.includes(item.id));
+    saveState();
+    showAppAlert(`${deletable.length} serviço(s) excluído(s) com sucesso.${blocked.length ? ` ${blocked.length} mantido(s) por já ter lançamentos.` : ""}`, { type: blocked.length ? "warning" : "success" });
+    return deletable.length;
+  }
+
+  function reactSupplierServicesListEnabled() {
+    return localStorage.getItem("gestor-servicos-react-lista-servicos-fornecedor") !== "0"
+      && typeof window.openReactSupplierServicesList === "function";
+  }
+
   function openSupplierServicesList(supplierId) {
+    if (reactSupplierServicesListEnabled()) {
+      window.openReactSupplierServicesList(supplierId);
+      return;
+    }
     servicesDialogSupplierId = supplierId;
     byId("supplierServicesDialogSearch").value = "";
     byId("supplierServicesDialogTitle").textContent = `Serviços de ${supplierById(supplierId)?.name || "fornecedor"}`;
@@ -2451,16 +2480,7 @@ Senha: ${issued.password}`;
     }
     const deleteSelectedServices = event.target.closest("#supplierServicesDeleteSelected");
     if (deleteSelectedServices) {
-      const ids = [...document.querySelectorAll(".supplier-service-row-check:checked")].map((field) => field.value);
-      const blocked = ids.filter((id) => state.supplierEntries.some((item) => item.supplierServiceId === id));
-      const deletable = ids.filter((id) => !blocked.includes(id));
-      if (!deletable.length) {
-        showAppAlert("Os serviços selecionados já possuem lançamentos e não podem ser excluídos.", { type: "warning" });
-      } else if (await showAppConfirm(`Excluir ${deletable.length} serviço(s) selecionado(s)?${blocked.length ? `\n\n${blocked.length} serviço(s) já possuem lançamentos e serão mantidos.` : ""}`)) {
-        state.supplierServices = state.supplierServices.filter((item) => !deletable.includes(item.id));
-        saveState();
-        showAppAlert(`${deletable.length} serviço(s) excluído(s) com sucesso.${blocked.length ? ` ${blocked.length} mantido(s) por já ter lançamentos.` : ""}`, { type: blocked.length ? "warning" : "success" });
-      }
+      await deleteSupplierServices([...document.querySelectorAll(".supplier-service-row-check:checked")].map((field) => field.value));
     }
     const close = event.target.closest("[data-close-supplier-dialog]"); if (close) close.closest("dialog")?.close();
     const closeRequestShare = event.target.closest("[data-close-supplier-request-share]");
@@ -2743,6 +2763,8 @@ Senha: ${issued.password}`;
     supplierOptionLabel,
     supplierServiceOptionLabel,
     supplierServiceById,
+    deleteSupplierServices,
+    openSupplierService,
     findSupplierByText: (value) => itemByExactLabel(state.suppliers, value, supplierOptionLabel) || uniqueSupplierMatch(value) || null,
     findSupplierServiceByText: (supplierId, value) => clientSupplierServiceMatch(supplierId, value) || null,
     payableStatus,

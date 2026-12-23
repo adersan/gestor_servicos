@@ -1152,9 +1152,9 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 750; }
 .supplier-entry-row.supplier-entry-closed::before { position: absolute; top: 8px; right: 10px; }
 .wide-dialog { width: min(1180px, calc(100vw - 24px)); max-width: 1180px; }
 .supplier-report-dialog { padding: 4px; }
-#supplierServicesDialog .supplier-report-dialog { display: grid; gap: 16px; padding: 22px; }
-#supplierServicesDialog .section-heading { margin-bottom: 0; }
-#supplierServicesDialog #supplierServicesDialogSearch { max-width: 320px; }
+#supplierServicesDialog .supplier-report-dialog, #rdSupplierServicesDialog .supplier-report-dialog { display: grid; gap: 16px; padding: 22px; }
+#supplierServicesDialog .section-heading, #rdSupplierServicesDialog .section-heading { margin-bottom: 0; }
+#supplierServicesDialog #supplierServicesDialogSearch, #rdSupplierServicesDialog #rdSupplierServicesDialogSearch { max-width: 320px; }
 .supplier-services-table-wrap { max-height: 60vh; overflow-y: auto; }
 .supplier-services-table th, .supplier-services-table td { padding: 8px 12px; font-size: 13px; }
 .supplier-services-table tbody tr { cursor: pointer; }
