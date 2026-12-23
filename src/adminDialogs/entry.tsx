@@ -25,6 +25,7 @@ import {
 } from "@/adminDialogs/ConfirmDialogs";
 import { PaymentLinkDialog, type PaymentLinkOpenArgs } from "@/adminDialogs/PaymentLinkDialog";
 import { PaymentMethodDialog, PriceTableDialog, type PaymentMethodOpenArgs, type PriceTableOpenArgs } from "@/adminDialogs/SmallFormDialogs";
+import { RequestersDialog, type RequestersOpenArgs } from "@/adminDialogs/RequestersDialog";
 import { SupplierAccessDialog, type SupplierAccessOpenArgs } from "@/adminDialogs/SupplierAccessDialog";
 import { TrackingDialog, type TrackingOpenArgs } from "@/adminDialogs/TrackingDialog";
 import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
@@ -49,6 +50,7 @@ function AdminDialogsHost() {
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
+  const [requesters, setRequesters] = useState<RequestersOpenArgs | null>(null);
   const [supplierAccess, setSupplierAccess] = useState<SupplierAccessOpenArgs | null>(null);
   const [tracking, setTracking] = useState<TrackingOpenArgs | null>(null);
   const [paymentLink, setPaymentLink] = useState<PaymentLinkOpenArgs | null>(null);
@@ -130,7 +132,12 @@ function AdminDialogsHost() {
     window.openReactSupplierAccess = () => {
       setSupplierAccess({ key: Date.now() });
     };
+    // Chamado por openClientRequesterManager (app.js): "Solicitantes" do cliente.
+    window.openReactRequesters = (clientId) => {
+      setRequesters({ key: Date.now(), clientId });
+    };
     return () => {
+      delete window.openReactRequesters;
       delete window.openReactSupplierAccess;
       delete window.openReactTracking;
       delete window.openReactPaymentLink;
@@ -172,6 +179,13 @@ function AdminDialogsHost() {
           key={supplierEntry.key}
           args={supplierEntry}
           onClosed={() => setSupplierEntry((current) => (current?.key === supplierEntry.key ? null : current))}
+        />
+      )}
+      {requesters && (
+        <RequestersDialog
+          key={requesters.key}
+          args={requesters}
+          onClosed={() => setRequesters((current) => (current?.key === requesters.key ? null : current))}
         />
       )}
       {supplierAccess && (
@@ -289,6 +303,7 @@ declare global {
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
     openReactSupplierPayable?: () => void;
     openReactPaymentLink?: () => void;
+    openReactRequesters?: (clientId: string) => void;
     openReactSupplierAccess?: () => void;
     openReactTracking?: (clientId?: string) => void;
     openReactCancelService?: (entry: ServiceEntry) => void;

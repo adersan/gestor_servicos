@@ -3238,6 +3238,7 @@ function openClientForm(client = null) {
 }
 
 function renderClientRequesterManager(clientId) {
+  if (!document.getElementById("clientRequesterDialog").open) return;
   const target = document.getElementById("clientRequesterList");
   const form = document.querySelector("#clientRequesterDialog form");
   const search = form?.elements.requesterSearch?.value?.trim() || "";
@@ -3255,15 +3256,21 @@ function renderClientRequesterManager(clientId) {
 
 function openClientRequesterManager(client) {
   if (!client) return;
+  if (reactDialogEnabled("gestor-servicos-react-solicitantes", "openReactRequesters")) {
+    window.openReactRequesters(client.id);
+    return;
+  }
   const form = document.querySelector("#clientRequesterDialog form");
   form.reset();
   form.elements.clientId.value = client.id;
   form.elements.selectedRequesterId.value = "";
   document.getElementById("clientRequesterDialogTitle").textContent = `Solicitantes - ${client.name}`;
-  renderClientRequesterManager(client.id);
   document.getElementById("clientRequesterDialog").showModal();
+  renderClientRequesterManager(client.id);
 }
 
+// Gerenciar solicitantes do cliente (dialogo antigo e React em src/adminDialogs). Cada funcao grava,
+// atualiza a lista do dialogo antigo (se aberto) e devolve { ok:true } ou { ok:false, error }.
 function saveManagedRequester(clientId, name) {
   const result = addClientRequester(clientId, name);
   if (!result.ok) {
@@ -3274,6 +3281,36 @@ function saveManagedRequester(clientId, name) {
   renderClientRequesterManager(clientId);
   showAppAlert("Solicitante cadastrado com sucesso.", { type: "success" });
   return true;
+}
+
+function renameManagedRequester(requesterId, name) {
+  const requester = (state.clientRequesters || []).find((item) => item.id === requesterId);
+  if (!requester) return { ok: false, error: "Selecione um solicitante para editar." };
+  const cleanName = String(name || "").trim().replace(/\s+/g, " ");
+  const normalizedName = normalizeRequesterName(cleanName);
+  if (!normalizedName) return { ok: false, error: "Informe o solicitante." };
+  if ((state.clientRequesters || []).some((item) =>
+    item.id !== requester.id
+    && item.clientId === requester.clientId
+    && item.active !== false
+    && item.normalizedName === normalizedName)) {
+    return { ok: false, error: "Este solicitante já está cadastrado para este cliente." };
+  }
+  requester.name = cleanName;
+  requester.normalizedName = normalizedName;
+  requester.active = true;
+  saveState();
+  renderClientRequesterManager(requester.clientId);
+  return { ok: true };
+}
+
+function deleteManagedRequester(requesterId) {
+  const requester = (state.clientRequesters || []).find((item) => item.id === requesterId);
+  if (!requester) return { ok: false, error: "Selecione um solicitante para excluir." };
+  requester.active = false;
+  saveState();
+  renderClientRequesterManager(requester.clientId);
+  return { ok: true };
 }
 
 function renderCatalogWizardSummary() {
@@ -5260,25 +5297,11 @@ document.addEventListener("click", async (event) => {
     }
     const name = prompt("Nome do solicitante:", requester.name);
     if (name === null) return;
-    const cleanName = name.trim().replace(/\s+/g, " ");
-    const normalizedName = normalizeRequesterName(cleanName);
-    if (!normalizedName) {
-      showAppAlert("Informe o solicitante.", { type: "warning" });
+    const outcome = renameManagedRequester(requester.id, name);
+    if (!outcome.ok) {
+      showAppAlert(outcome.error, { type: "warning" });
       return;
     }
-    if ((state.clientRequesters || []).some((item) =>
-      item.id !== requester.id
-      && item.clientId === requester.clientId
-      && item.active !== false
-      && item.normalizedName === normalizedName)) {
-      showAppAlert("Este solicitante já está cadastrado para este cliente.", { type: "warning" });
-      return;
-    }
-    requester.name = cleanName;
-    requester.normalizedName = normalizedName;
-    requester.active = true;
-    saveState();
-    renderClientRequesterManager(requester.clientId);
     showAppAlert("Solicitante atualizado com sucesso.", { type: "success" });
     return;
   }
@@ -5291,10 +5314,8 @@ document.addEventListener("click", async (event) => {
       return;
     }
     if (!(await showAppConfirm(`Excluir o solicitante "${requester.name}"?`))) return;
-    requester.active = false;
     form.elements.selectedRequesterId.value = "";
-    saveState();
-    renderClientRequesterManager(requester.clientId);
+    deleteManagedRequester(requester.id);
     showAppAlert("Solicitante excluído com sucesso.", { type: "success" });
     return;
   }
@@ -12692,7 +12713,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=311").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=312").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

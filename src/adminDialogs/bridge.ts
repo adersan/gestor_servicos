@@ -217,6 +217,11 @@ interface Bridge {
   saveClient: (input: ClientInput, opts: { onCommitted?: () => void }) => SaveResult;
   formatCpfCnpjInput: (value: string) => string;
   generatePaymentLink: (input: { clientId: string; amount: string }) => Promise<{ ok: true; url: string } | { ok: false; error: string; kind: "warning" | "error"; field?: string }>;
+  requestersForClient: (clientId: string) => Array<{ id: string; name: string }>;
+  saveManagedRequester: (clientId: string, name: string) => boolean;
+  renameManagedRequester: (id: string, name: string) => { ok: true } | { ok: false; error: string };
+  deleteManagedRequester: (id: string) => { ok: true } | { ok: false; error: string };
+  showAppConfirm: (message: string) => Promise<boolean>;
   generateTrackingLink: (input: { clientId: string; startDate: string; endDate: string; validDays: string; allowRequests: boolean; visibleServiceIds: string[] }) => Promise<{ ok: true; url: string; identifier: string; password: string } | { ok: false; error: string; kind: "warning" | "error"; field?: string }>;
   sharePaymentLinkViaWhatsApp: (clientId: string, url: string) => void;
   copyText: (value: string, label: string) => Promise<void>;

@@ -824,8 +824,8 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 750; }
 .requester-summary-card div { display: flex; justify-content: space-between; gap: 10px; }
 .requester-summary-card span { color: var(--muted); font-size: 12px; font-weight: 750; }
 .requester-summary-card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.45; }
-#clientRequesterDialog { width: min(92vw, 560px); }
-#clientRequesterDialog form { max-height: 88vh; overflow: hidden; }
+#clientRequesterDialog, #rdClientRequesterDialog { width: min(92vw, 560px); }
+#clientRequesterDialog form, #rdClientRequesterDialog form { max-height: 88vh; overflow: hidden; }
 .requester-manager-list { display: grid; gap: 6px; min-height: 170px; max-height: min(38vh, 330px); overflow-y: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #f6f8f6; }
 .requester-manager-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 10px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); text-align: left; }
 .requester-manager-item.active { border-color: var(--brand-ink); background: var(--brand-soft); box-shadow: inset 4px 0 0 var(--brand); }
