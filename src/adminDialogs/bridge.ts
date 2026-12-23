@@ -140,7 +140,25 @@ export interface SupplierServiceInput { id: string; supplierId: string; code: st
 
 export interface PayableInput { supplierId: string; startDate: string; endDate: string; generatePortalLink: boolean; showEntries: boolean }
 
+export interface SupplierPayableRecord { id: string; supplierId: string; startDate: string; endDate: string }
+export interface SupplierPaymentRecord {
+  id: string;
+  supplierId: string;
+  payableId?: string | null;
+  date: string;
+  amount: number;
+  method?: string;
+  note?: string;
+}
+export interface SupplierBaixaInput { payableId: string; supplierId: string; date: string; amount: string; method: string; note: string }
+export interface SupplierAdvancePaymentInput { paymentId: string; payableId: string; supplierId: string; date: string; amount: string; method: string; note: string }
+
 export interface SupplierModuleBridge {
+  saveSupplierPayableBaixa: (input: SupplierBaixaInput, opts: { onCommitted?: () => void }) => SaveResult;
+  saveSupplierAdvancePayment: (input: SupplierAdvancePaymentInput, opts: { onCommitted?: () => void }) => SaveResult;
+  supplierBaixaPrefill: (payable: SupplierPayableRecord, mode: string) => { amount: string; method: string; note: string };
+  supplierPaymentHintFor: (supplierId: string) => { payableId: string; text: string };
+  payableOpen: (payable: SupplierPayableRecord) => number;
   generateSupplierPayable: (input: PayableInput, opts: { onCommitted?: () => void }) => Promise<SaveResult>;
   saveSupplier: (input: SupplierInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveSupplierService: (input: SupplierServiceInput, opts: { onCommitted?: () => void }) => SaveResult;

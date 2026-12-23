@@ -2899,8 +2899,8 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=61"></script>
-  <script src="app.js?v=275"></script>
-  <script src="supplier.js?v=81"></script>
+  <script src="app.js?v=276"></script>
+  <script src="supplier.js?v=82"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=11">
   <script src="react/dashboard.js?v=11"></script>
   <link rel="stylesheet" href="react/payments.css?v=4">
@@ -2954,8 +2954,8 @@
       if (root && window.mountReactServiceEntry) window.mountReactServiceEntry(root);
     })();
   </script>
-  <link rel="stylesheet" href="react/adminDialogs.css?v=7">
-  <script src="react/adminDialogs.js?v=7"></script>
+  <link rel="stylesheet" href="react/adminDialogs.css?v=8">
+  <script src="react/adminDialogs.js?v=8"></script>
   <div id="rdAdminDialogsRoot" class="rd-root"></div>
   <script>
     (function () {
@@ -2964,9 +2964,10 @@
       // ?newCobranca=0 (Gerar cobranca e Gerar cobrancas em lote), ?newCadastroCliente=0 (cadastro de cliente),
       // ?newCadastroServico=0 (cadastro de servico), ?newLancamentoFornecedor=0 (lancamento do fornecedor),
       // ?newCadastroFornecedor=0 (cadastro de fornecedor e servico do fornecedor),
-      // ?newContaPagar=0 (gerar conta a pagar do fornecedor).
+      // ?newContaPagar=0 (gerar conta a pagar do fornecedor),
+      // ?newPagamentoFornecedor=0 (dar baixa e registrar pagamento ao fornecedor).
       var params = new URLSearchParams(location.search);
-      [["newPagamento", "pagamento"], ["newCobranca", "cobranca"], ["newCadastroCliente", "cadastro-cliente"], ["newCadastroServico", "cadastro-servico"], ["newLancamentoFornecedor", "lancamento-fornecedor"], ["newCadastroFornecedor", "cadastro-fornecedor"], ["newContaPagar", "conta-pagar"]].forEach(function (pair) {
+      [["newPagamento", "pagamento"], ["newCobranca", "cobranca"], ["newCadastroCliente", "cadastro-cliente"], ["newCadastroServico", "cadastro-servico"], ["newLancamentoFornecedor", "lancamento-fornecedor"], ["newCadastroFornecedor", "cadastro-fornecedor"], ["newContaPagar", "conta-pagar"], ["newPagamentoFornecedor", "pagamento-fornecedor"]].forEach(function (pair) {
         if (params.has(pair[0])) {
           localStorage.setItem("gestor-servicos-react-" + pair[1], params.get(pair[0]) === "0" ? "0" : "1");
         }

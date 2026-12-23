@@ -1462,21 +1462,26 @@
     }
   });
 
+  // Conta a que um pagamento NOVO deste fornecedor sera vinculado (a ultima com saldo) e o aviso
+  // exibido no dialogo. Usado pelo dialogo antigo e pelo React (src/adminDialogs).
+  function supplierPaymentHintFor(supplierId) {
+    if (!supplierId) return { payableId: "", text: "" };
+    const payable = supplierLatestOpenPayableFor(supplierId);
+    return {
+      payableId: payable?.id || "",
+      text: payable
+        ? `Fornecedor com conta em aberto (${formatDate(payable.startDate)} a ${formatDate(payable.endDate)}). Saldo atual: ${money.format(payableOpen(payable))}. Este pagamento será vinculado a ela.`
+        : "Fornecedor sem conta em aberto. Este pagamento ficará como adiantamento para a próxima conta."
+    };
+  }
+
   function updateSupplierAdvancePaymentHint(supplier) {
     const form = byId("supplierAdvancePaymentForm");
     const hint = byId("supplierAdvancePaymentHint");
-    if (!supplier) {
-      form.elements.payableId.value = "";
-      hint.textContent = "";
-      hint.classList.add("hidden");
-      return;
-    }
-    const payable = supplierLatestOpenPayableFor(supplier.id);
-    form.elements.payableId.value = payable?.id || "";
-    hint.classList.remove("hidden");
-    hint.textContent = payable
-      ? `Fornecedor com conta em aberto (${formatDate(payable.startDate)} a ${formatDate(payable.endDate)}). Saldo atual: ${money.format(payableOpen(payable))}. Este pagamento será vinculado a ela.`
-      : "Fornecedor sem conta em aberto. Este pagamento ficará como adiantamento para a próxima conta.";
+    const result = supplierPaymentHintFor(supplier?.id || "");
+    form.elements.payableId.value = result.payableId;
+    hint.textContent = result.text;
+    hint.classList.toggle("hidden", !result.text);
   }
 
   function syncSupplierAdvancePaymentSelection(form) {
@@ -1486,6 +1491,10 @@
   }
 
   function openSupplierAdvancePaymentForm(item = null) {
+    if (localStorage.getItem("gestor-servicos-react-pagamento-fornecedor") !== "0" && typeof window.openReactSupplierAdvancePayment === "function") {
+      window.openReactSupplierAdvancePayment(item || null);
+      return;
+    }
     const form = byId("supplierAdvancePaymentForm");
     form.reset();
     form.elements.paymentId.value = item?.id || "";
@@ -2090,41 +2099,64 @@ Senha: ${issued.password}`;
     if (!result.ok) showAppAlert(result.error, { type: "warning" });
   });
 
+  // Gravacao de "Dar baixa no fornecedor" (dialogo antigo e React). Recebe
+  // { payableId, supplierId, date, amount, method, note }; devolve { ok:false, error, field } ou
+  // { ok:true }. Nao passa do saldo da conta; depois de gravar abre o relatorio da conta.
+  function saveSupplierPayableBaixa(input, { onCommitted } = {}) {
+    const payable = state.supplierPayables.find((item) => item.id === input.payableId);
+    if (!payable) return { ok: false, error: "Conta do fornecedor não encontrada." };
+    const amount = Number(input.amount);
+    if (!amount || amount <= 0) return { ok: false, error: "Informe o valor pago.", field: "amount" };
+    if (amount > payableOpen(payable) + 0.001) return { ok: false, error: `O valor máximo é ${money.format(payableOpen(payable))}.`, field: "amount" };
+    state.supplierPayments.push({ id: crypto.randomUUID(), supplierId: input.supplierId, payableId: payable.id, date: input.date, amount, method: input.method, note: String(input.note || "").trim(), createdAt: new Date().toISOString() });
+    payable.status = payableOpen(payable) <= 0.001 ? "Paga" : "Parcial";
+    onCommitted?.(); saveState(); openSupplierReport(payable);
+    showAppAlert("Pagamento ao fornecedor registrado com sucesso.", { type: "success" });
+    return { ok: true };
+  }
+
+  // Valores iniciais da baixa a partir das preferencias de recebimento do fornecedor (Baixa parcial/Quitar).
+  function supplierBaixaPrefill(payable, mode) {
+    const preferences = supplierPreferencesOf(payable);
+    const preferenceTotal = preferences.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    return {
+      amount: mode === "full"
+        ? payableOpen(payable).toFixed(2)
+        : preferenceTotal ? Math.min(preferenceTotal, payableOpen(payable)).toFixed(2) : "",
+      method: preferences.length === 1 ? preferences[0].method : "",
+      note: preferences.length ? preferences.map((preference) =>
+        [`Solicitado pelo fornecedor (${preference.method})`, `Valor: ${money.format(Number(preference.amount || 0))}`, preference.holder && `Titular: ${preference.holder}`, preference.pixKey && `PIX: ${preference.pixKey}`, preference.note].filter(Boolean).join(" | ")
+      ).join("\n") : ""
+    };
+  }
+
   byId("supplierPaymentForm").addEventListener("submit", (event) => {
     if (event.submitter?.value === "cancel") return;
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const payable = state.supplierPayables.find((item) => item.id === data.get("payableId"));
-    const amount = Number(data.get("amount"));
-    if (amount > payableOpen(payable) + 0.001) return showAppAlert(`O valor máximo é ${money.format(payableOpen(payable))}.`, { type: "warning" });
-    state.supplierPayments.push({ id: crypto.randomUUID(), supplierId: data.get("supplierId"), payableId: payable.id, date: data.get("date"), amount, method: data.get("method"), note: data.get("note").trim(), createdAt: new Date().toISOString() });
-    payable.status = payableOpen(payable) <= 0.001 ? "Paga" : "Parcial";
-    event.currentTarget.closest("dialog").close(); saveState(); openSupplierReport(payable);
-    showAppAlert("Pagamento ao fornecedor registrado com sucesso.", { type: "success" });
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const result = saveSupplierPayableBaixa({
+      payableId: data.get("payableId"), supplierId: data.get("supplierId"), date: data.get("date"),
+      amount: data.get("amount"), method: data.get("method"), note: data.get("note")
+    }, { onCommitted: () => form.closest("dialog").close() });
+    if (!result.ok) showAppAlert(result.error, { type: "warning" });
   });
 
-  byId("supplierAdvancePaymentForm").addEventListener("submit", (event) => {
-    if (event.submitter?.value === "cancel") return;
-    event.preventDefault();
-    const form = event.currentTarget;
-    syncSupplierAdvancePaymentSelection(form);
-    if (!form.elements.supplierId.value) {
-      showAppAlert("Selecione um fornecedor válido da lista.", { type: "warning" });
-      form.elements.supplierSearch.focus();
-      return;
-    }
-    const data = new FormData(form);
-    const existingPayment = state.supplierPayments.find((item) => item.id === data.get("paymentId"));
+  // Gravacao de "Registrar pagamento" ao fornecedor (dialogo antigo e React). Recebe
+  // { paymentId, payableId, supplierId, date, amount, method, note }; devolve { ok:false, error, field }
+  // ou { ok:true }. Acima do saldo da conta vinculada aplica o devido e gera adiantamento com a sobra.
+  function saveSupplierAdvancePayment(input, { onCommitted } = {}) {
+    if (!supplierById(input.supplierId)) return { ok: false, error: "Selecione um fornecedor válido da lista.", field: "supplierSearch" };
+    const existingPayment = state.supplierPayments.find((item) => item.id === input.paymentId);
     const now = new Date().toISOString();
-    const payableId = data.get("payableId") || existingPayment?.payableId || null;
-    const amount = Number(data.get("amount"));
+    const payableId = input.payableId || existingPayment?.payableId || null;
+    const amount = Number(input.amount);
     const linkedPayable = state.supplierPayables.find((item) => item.id === payableId);
     let appliedAmount = amount;
     let creditAmount = 0;
     if (linkedPayable) {
-      if (data.get("supplierId") !== linkedPayable.supplierId) {
-        showAppAlert("O fornecedor do pagamento deve ser o mesmo da conta.", { type: "warning" });
-        return;
+      if (input.supplierId !== linkedPayable.supplierId) {
+        return { ok: false, error: "O fornecedor do pagamento deve ser o mesmo da conta.", field: "supplierSearch" };
       }
       const available = payableOpen(linkedPayable) + Number(existingPayment?.amount || 0);
       if (amount > available + 0.001) {
@@ -2133,13 +2165,13 @@ Senha: ${issued.password}`;
       }
     }
     const payment = {
-      id: data.get("paymentId") || crypto.randomUUID(),
-      supplierId: data.get("supplierId"),
+      id: input.paymentId || crypto.randomUUID(),
+      supplierId: input.supplierId,
       payableId,
-      date: data.get("date"),
+      date: input.date,
       amount: appliedAmount,
-      method: data.get("method"),
-      note: data.get("note"),
+      method: input.method,
+      note: input.note,
       paymentSource: existingPayment?.paymentSource || "Manual",
       createdAt: existingPayment?.createdAt || now
     };
@@ -2160,8 +2192,7 @@ Senha: ${issued.password}`;
         createdAt: now
       });
     }
-    form.reset();
-    form.closest("dialog").close();
+    onCommitted?.();
     saveState();
     showAppAlert(
       creditAmount > 0.001
@@ -2169,6 +2200,25 @@ Senha: ${issued.password}`;
         : (isNewPayment ? "Pagamento cadastrado com sucesso." : "Pagamento atualizado com sucesso."),
       { type: "success" }
     );
+    return { ok: true };
+  }
+
+  byId("supplierAdvancePaymentForm").addEventListener("submit", (event) => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    const form = event.currentTarget;
+    syncSupplierAdvancePaymentSelection(form);
+    if (!form.elements.supplierId.value) {
+      showAppAlert("Selecione um fornecedor válido da lista.", { type: "warning" });
+      form.elements.supplierSearch.focus();
+      return;
+    }
+    const data = new FormData(form);
+    const result = saveSupplierAdvancePayment({
+      paymentId: data.get("paymentId"), payableId: data.get("payableId"), supplierId: data.get("supplierId"),
+      date: data.get("date"), amount: data.get("amount"), method: data.get("method"), note: data.get("note")
+    }, { onCommitted: () => { form.reset(); form.closest("dialog").close(); } });
+    if (!result.ok) showAppAlert(result.error, { type: "warning" });
   });
 
   byId("supplierAccessForm").addEventListener("submit", async (event) => {
@@ -2467,18 +2517,19 @@ Senha: ${issued.password}`;
     const pay = event.target.closest("[data-pay-supplier]");
     if (pay) {
       const payable = state.supplierPayables.find((item) => item.id === pay.dataset.paySupplier);
-      const form = byId("supplierPaymentForm"); form.reset(); form.elements.payableId.value = payable.id; form.elements.supplierId.value = payable.supplierId; form.elements.date.value = today();
-      const preferences = supplierPreferencesOf(payable);
-      const preferenceTotal = preferences.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-      form.elements.amount.value = pay.dataset.mode === "full"
-        ? payableOpen(payable).toFixed(2)
-        : preferenceTotal ? Math.min(preferenceTotal, payableOpen(payable)).toFixed(2) : "";
-      if (preferences.length === 1 && [...form.elements.method.options].some((option) => option.value === preferences[0].method)) form.elements.method.value = preferences[0].method;
-      if (preferences.length) form.elements.note.value = preferences.map((preference) =>
-        [`Solicitado pelo fornecedor (${preference.method})`, `Valor: ${money.format(Number(preference.amount || 0))}`, preference.holder && `Titular: ${preference.holder}`, preference.pixKey && `PIX: ${preference.pixKey}`, preference.note].filter(Boolean).join(" | ")
-      ).join("\n");
-      supplierPaymentWizard.activate(window.matchMedia("(max-width: 1024px)").matches);
-      byId("supplierPaymentDialog").showModal();
+      // "Dar baixa no fornecedor" em React (src/adminDialogs): ligado por padrao para todos desde
+      // 2026-12-22; ?newPagamentoFornecedor=0 volta ao dialogo antigo naquele aparelho.
+      if (localStorage.getItem("gestor-servicos-react-pagamento-fornecedor") !== "0" && typeof window.openReactSupplierPayment === "function") {
+        window.openReactSupplierPayment(payable, pay.dataset.mode || "partial");
+      } else {
+        const form = byId("supplierPaymentForm"); form.reset(); form.elements.payableId.value = payable.id; form.elements.supplierId.value = payable.supplierId; form.elements.date.value = today();
+        const prefill = supplierBaixaPrefill(payable, pay.dataset.mode);
+        form.elements.amount.value = prefill.amount;
+        if ([...form.elements.method.options].some((option) => option.value === prefill.method)) form.elements.method.value = prefill.method;
+        if (prefill.note) form.elements.note.value = prefill.note;
+        supplierPaymentWizard.activate(window.matchMedia("(max-width: 1024px)").matches);
+        byId("supplierPaymentDialog").showModal();
+      }
     }
     const report = event.target.closest("[data-supplier-report]"); if (report) openSupplierReport(state.supplierPayables.find((item) => item.id === report.dataset.supplierReport));
     const share = event.target.closest("[data-supplier-share]"); if (share) await shareReport(state.supplierPayables.find((item) => item.id === share.dataset.supplierShare));
@@ -2596,6 +2647,10 @@ Senha: ${issued.password}`;
     removeClientSupplierServiceById,
     // Para o React (src/adminDialogs): gravacao e as mesmas buscas/rotulos do dialogo antigo.
     saveSupplierEntry,
+    saveSupplierPayableBaixa,
+    saveSupplierAdvancePayment,
+    supplierBaixaPrefill,
+    supplierPaymentHintFor,
     generateSupplierPayable,
     saveSupplier,
     saveSupplierService,
