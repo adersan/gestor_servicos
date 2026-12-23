@@ -6,13 +6,19 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { BillingRecord, CatalogRecord, PaymentRecord, SupplierEntryRecord } from "@/adminDialogs/bridge";
+import type { BillingRecord, CatalogRecord, PaymentRecord, SupplierEntryRecord, SupplierFormRecord, SupplierServiceRecord } from "@/adminDialogs/bridge";
 import type { Client } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
 import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
+import {
+  SupplierFormDialog,
+  SupplierServiceFormDialog,
+  type SupplierFormOpenArgs,
+  type SupplierServiceFormOpenArgs
+} from "@/adminDialogs/SupplierFormDialogs";
 import "@/index.css";
 
 function AdminDialogsHost() {
@@ -21,6 +27,8 @@ function AdminDialogsHost() {
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
+  const [supplierForm, setSupplierForm] = useState<SupplierFormOpenArgs | null>(null);
+  const [supplierServiceForm, setSupplierServiceForm] = useState<SupplierServiceFormOpenArgs | null>(null);
   useEffect(() => {
     // Chamado por openPaymentForm (app.js).
     window.openReactPayment = (item = null, billing = null, mode = "partial") => {
@@ -42,7 +50,15 @@ function AdminDialogsHost() {
     window.openReactSupplierEntry = (item = null) => {
       setSupplierEntry({ key: Date.now(), item: item || null });
     };
+    // Chamados por openSupplier/openSupplierService (supplier.js).
+    window.openReactSupplierForm = (item = null) => {
+      setSupplierForm({ key: Date.now(), item: item || null });
+    };
+    window.openReactSupplierServiceForm = (item = null, presetSupplierId = "") => {
+      setSupplierServiceForm({ key: Date.now(), item: item || null, presetSupplierId: presetSupplierId || "" });
+    };
     return () => {
+      delete window.openReactSupplierForm; delete window.openReactSupplierServiceForm;
       delete window.openReactPayment; delete window.openReactBilling;
       delete window.openReactClientForm; delete window.openReactCatalogForm;
       delete window.openReactSupplierEntry;
@@ -78,6 +94,20 @@ function AdminDialogsHost() {
           onClosed={() => setSupplierEntry((current) => (current?.key === supplierEntry.key ? null : current))}
         />
       )}
+      {supplierForm && (
+        <SupplierFormDialog
+          key={supplierForm.key}
+          args={supplierForm}
+          onClosed={() => setSupplierForm((current) => (current?.key === supplierForm.key ? null : current))}
+        />
+      )}
+      {supplierServiceForm && (
+        <SupplierServiceFormDialog
+          key={supplierServiceForm.key}
+          args={supplierServiceForm}
+          onClosed={() => setSupplierServiceForm((current) => (current?.key === supplierServiceForm.key ? null : current))}
+        />
+      )}
       {billing && (
         <BillingDialog
           key={billing.key}
@@ -100,6 +130,8 @@ declare global {
     openReactClientForm?: (client?: Client | null) => void;
     openReactCatalogForm?: (item?: CatalogRecord | null) => void;
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
+    openReactSupplierForm?: (item?: SupplierFormRecord | null) => void;
+    openReactSupplierServiceForm?: (item?: SupplierServiceRecord | null, presetSupplierId?: string) => void;
     mountReactAdminDialogs?: (root: HTMLElement) => void;
   }
 }

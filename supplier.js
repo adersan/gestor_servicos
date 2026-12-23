@@ -736,7 +736,19 @@
     byId("supplierDashboardFinanceTab").classList.toggle("hidden", tab !== "finance");
   }
 
+  // Cadastro de fornecedor e servico do fornecedor em React (src/adminDialogs): ligados por padrao
+  // para todos desde 2026-12-22 (desktop = formulario completo, celular/tablet = etapa a etapa);
+  // ?newCadastroFornecedor=0 volta aos dialogos antigos naquele aparelho. Sem o pacote, cai aqui.
+  function reactSupplierFormsEnabled(openerName) {
+    return localStorage.getItem("gestor-servicos-react-cadastro-fornecedor") !== "0"
+      && typeof window[openerName] === "function";
+  }
+
   function openSupplier(item) {
+    if (reactSupplierFormsEnabled("openReactSupplierForm")) {
+      window.openReactSupplierForm(item || null);
+      return;
+    }
     const form = byId("supplierForm");
     form.reset();
     form.elements.id.value = item?.id || "";
@@ -790,6 +802,10 @@
   });
 
   function openSupplierService(item, presetSupplierId = "") {
+    if (reactSupplierFormsEnabled("openReactSupplierServiceForm")) {
+      window.openReactSupplierServiceForm(item || null, presetSupplierId || "");
+      return;
+    }
     const form = byId("supplierServiceForm");
     form.reset();
     fillSelects();
@@ -1822,27 +1838,62 @@
     event.target.value = formatCpfCnpjInput(event.target.value);
   });
 
-  byId("supplierForm").addEventListener("submit", (event) => {
-    if (event.submitter?.value === "cancel") return;
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
+  // Gravacao do cadastro de fornecedor (dialogo antigo e React em src/adminDialogs). Recebe os campos
+  // ja lidos; devolve { ok:false, error, field } ou { ok:true }. Marcar como padrao tira dos outros.
+  function saveSupplier(input, { onCommitted } = {}) {
+    const text = (name) => String(input[name] ?? "").trim();
+    if (!text("name")) return { ok: false, error: "Informe o nome do fornecedor.", field: "name" };
     const item = {
-      id: data.get("id") || crypto.randomUUID(),
-      name: data.get("name").trim(),
-      phone: data.get("phone").trim(),
-      whatsappDestination: data.get("whatsappDestination") || "individual",
-      whatsappGroupName: data.get("whatsappGroupName").trim(),
-      document: data.get("document").trim(),
-      notes: data.get("notes").trim(),
-      isDefault: data.get("isDefault") === "on",
+      id: input.id || crypto.randomUUID(),
+      name: text("name"),
+      phone: text("phone"),
+      whatsappDestination: input.whatsappDestination || "individual",
+      whatsappGroupName: text("whatsappGroupName"),
+      document: text("document"),
+      notes: text("notes"),
+      isDefault: Boolean(input.isDefault),
       active: true
     };
     if (item.isDefault) state.suppliers.forEach((supplier) => { supplier.isDefault = false; });
     const index = state.suppliers.findIndex((supplier) => supplier.id === item.id);
     const isNewSupplier = index < 0;
     if (index >= 0) state.suppliers[index] = item; else state.suppliers.push(item);
-    event.currentTarget.closest("dialog").close(); saveState();
+    onCommitted?.();
+    saveState();
     showAppAlert(isNewSupplier ? "Fornecedor cadastrado com sucesso." : "Fornecedor atualizado com sucesso.", { type: "success" });
+    return { ok: true };
+  }
+
+  // Gravacao do servico do fornecedor (dialogo antigo e React). Recebe
+  // { id, supplierId, code, name, cost }; devolve { ok:false, error, field } ou { ok:true }.
+  function saveSupplierService(input, { onCommitted } = {}) {
+    if (!supplierById(input.supplierId)) return { ok: false, error: "Selecione um fornecedor válido da lista.", field: "supplierSearch" };
+    if (!String(input.name || "").trim()) return { ok: false, error: "Informe o nome do serviço.", field: "name" };
+    if (input.cost === "" || input.cost == null || Number(input.cost) < 0) return { ok: false, error: "Informe o valor cobrado pelo fornecedor.", field: "cost" };
+    const item = { id: input.id || crypto.randomUUID(), supplierId: input.supplierId, code: String(input.code || "").trim(), name: String(input.name).trim(), cost: Number(input.cost), active: true };
+    const index = state.supplierServices.findIndex((service) => service.id === item.id);
+    const isNewSupplierService = index < 0;
+    if (index >= 0) state.supplierServices[index] = item; else state.supplierServices.push(item);
+    onCommitted?.();
+    saveState();
+    showAppAlert(isNewSupplierService ? "Serviço do fornecedor cadastrado com sucesso." : "Serviço do fornecedor atualizado com sucesso.", { type: "success" });
+    return { ok: true };
+  }
+
+  byId("supplierForm").addEventListener("submit", (event) => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const result = saveSupplier({
+      id: data.get("id"), name: data.get("name"), phone: data.get("phone"),
+      whatsappDestination: data.get("whatsappDestination"), whatsappGroupName: data.get("whatsappGroupName"),
+      document: data.get("document"), notes: data.get("notes"), isDefault: data.get("isDefault") === "on"
+    }, { onCommitted: () => form.closest("dialog").close() });
+    if (!result.ok) {
+      showAppAlert(result.error, { type: "warning" });
+      form.elements[result.field]?.focus();
+    }
   });
 
   byId("supplierServiceForm").addEventListener("submit", (event) => {
@@ -1855,12 +1906,13 @@
       return;
     }
     const data = new FormData(form);
-    const item = { id: data.get("id") || crypto.randomUUID(), supplierId: data.get("supplierId"), code: data.get("code").trim(), name: data.get("name").trim(), cost: Number(data.get("cost")), active: true };
-    const index = state.supplierServices.findIndex((service) => service.id === item.id);
-    const isNewSupplierService = index < 0;
-    if (index >= 0) state.supplierServices[index] = item; else state.supplierServices.push(item);
-    event.currentTarget.closest("dialog").close(); saveState();
-    showAppAlert(isNewSupplierService ? "Serviço do fornecedor cadastrado com sucesso." : "Serviço do fornecedor atualizado com sucesso.", { type: "success" });
+    const result = saveSupplierService({
+      id: data.get("id"), supplierId: data.get("supplierId"), code: data.get("code"), name: data.get("name"), cost: data.get("cost")
+    }, { onCommitted: () => form.closest("dialog").close() });
+    if (!result.ok) {
+      showAppAlert(result.error, { type: "warning" });
+      form.elements[result.field]?.focus();
+    }
   });
 
   // Gravacao do lancamento do fornecedor (dialogo antigo e React em src/adminDialogs). Recebe
@@ -2518,6 +2570,8 @@
     removeClientSupplierServiceById,
     // Para o React (src/adminDialogs): gravacao e as mesmas buscas/rotulos do dialogo antigo.
     saveSupplierEntry,
+    saveSupplier,
+    saveSupplierService,
     defaultSupplier,
     supplierOptionLabel,
     supplierServiceOptionLabel,

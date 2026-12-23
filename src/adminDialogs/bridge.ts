@@ -114,7 +114,33 @@ export interface SupplierEntryInput {
   notes: string;
 }
 
+export interface SupplierFormRecord {
+  id: string;
+  name: string;
+  phone?: string;
+  whatsappDestination?: string;
+  whatsappGroupName?: string;
+  document?: string;
+  notes?: string;
+  isDefault?: boolean;
+}
+
+export interface SupplierInput {
+  id: string;
+  name: string;
+  phone: string;
+  whatsappDestination: string;
+  whatsappGroupName: string;
+  document: string;
+  notes: string;
+  isDefault: boolean;
+}
+
+export interface SupplierServiceInput { id: string; supplierId: string; code: string; name: string; cost: string }
+
 export interface SupplierModuleBridge {
+  saveSupplier: (input: SupplierInput, opts: { onCommitted?: () => void }) => SaveResult;
+  saveSupplierService: (input: SupplierServiceInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveSupplierEntry: (input: SupplierEntryInput, opts: { onCommitted?: () => void }) => Promise<SaveResult>;
   defaultSupplier: () => SupplierRecord | undefined;
   supplierOptionLabel: (supplier?: SupplierRecord | null) => string;
