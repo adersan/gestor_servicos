@@ -6187,6 +6187,9 @@ document.getElementById("catalogForm").addEventListener("submit", (event) => {
 });
 
 function askEntryContinuation() {
+  if (reactDialogEnabled("gestor-servicos-react-continuar-lancamento", "openReactContinueEntry")) {
+    return new Promise((resolve) => window.openReactContinueEntry(resolve));
+  }
   document.getElementById("continueEntryDialog").showModal();
   return new Promise((resolve) => {
     entryContinuationResolver = resolve;
@@ -12713,7 +12716,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=312").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=313").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
