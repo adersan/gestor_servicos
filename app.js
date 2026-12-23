@@ -5365,6 +5365,17 @@ async function pollApiBrasilWhatsApp(onUpdate) {
   throw new Error("A APIBrasil ainda está processando. Aguarde um pouco e tente consultar novamente.");
 }
 
+// Inicia a sessao do WhatsApp (APIBrasil) e acompanha ate ter QR Code ou um estado final.
+// Usada pela janela antiga e pela React; onUpdate recebe cada resposta de status.
+async function connectApiBrasilWhatsApp({ number, forceClearCache }, onUpdate) {
+  await startApiBrasilWhatsApp({ number: String(number || "").replace(/\D/g, ""), forceClearCache: Boolean(forceClearCache) });
+  return pollApiBrasilWhatsApp((result) => onUpdate({
+    status: result.status || "Processando",
+    message: result.message || "Aguardando atualização da APIBrasil.",
+    qrSource: apiBrasilQrCode({ qrcode: result.qr_code })
+  }));
+}
+
 document.addEventListener("click", async (event) => {
   if (event.target.closest("[data-select-entry], [data-select-all-entries], [data-select-supplier-entry], [data-select-all-supplier-entries]")) return;
   const tab = event.target.closest("[data-view]");
@@ -5683,6 +5694,7 @@ document.addEventListener("click", async (event) => {
     else if (dialogButton.dataset.dialog === "paymentLinkDialog") openPaymentLinkForm();
     else if (dialogButton.dataset.dialog === "paymentMethodDialog") openPaymentMethodForm();
     else if (dialogButton.dataset.dialog === "priceTableDialog") openPriceTableForm();
+    else if (dialogButton.dataset.dialog === "whatsappDialog" && reactDialogEnabled("gestor-servicos-react-whatsapp", "openReactWhatsApp")) window.openReactWhatsApp();
     else if ((dialogButton.dataset.dialog === "billingDialog" || dialogButton.dataset.dialog === "billingBatchDialog") && reactBillingEnabled()) {
       window.openReactBilling(dialogButton.dataset.dialog === "billingBatchDialog");
     }
@@ -7222,18 +7234,14 @@ document.getElementById("whatsappForm").addEventListener("submit", async (event)
   qrCode.removeAttribute("src");
 
   try {
-    await startApiBrasilWhatsApp({
-      number: String(data.get("number") || "").replace(/\D/g, ""),
+    await connectApiBrasilWhatsApp({
+      number: data.get("number"),
       forceClearCache: data.get("forceClearCache") === "on"
-    });
-    await pollApiBrasilWhatsApp((result) => {
-      const qrCodeSource = apiBrasilQrCode({
-        qrcode: result.qr_code
-      });
-      status.textContent = result.status || "Processando";
-      message.textContent = result.message || "Aguardando atualização da APIBrasil.";
-      if (qrCodeSource) {
-        qrCode.src = qrCodeSource;
+    }, (update) => {
+      status.textContent = update.status;
+      message.textContent = update.message;
+      if (update.qrSource) {
+        qrCode.src = update.qrSource;
         qrCode.classList.remove("hidden");
       }
     });
@@ -12821,7 +12829,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=320").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=321").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

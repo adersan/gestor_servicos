@@ -14,6 +14,7 @@ import type { Client, ServiceEntry } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ContinueEntryDialog, type ContinueEntryOpenArgs } from "@/adminDialogs/ContinueEntryDialog";
+import { WhatsAppDialog, type WhatsAppOpenArgs } from "@/adminDialogs/WhatsAppDialog";
 import { SupplierRequestShareDialog, type SupplierRequestShareOpenArgs, type SupplierRequestShareCard } from "@/adminDialogs/SupplierRequestShareDialog";
 import { SupplierReportDialog, type SupplierReportOpenArgs } from "@/adminDialogs/SupplierReportDialog";
 import { BillingReportDialog, type BillingReportOpenArgs } from "@/adminDialogs/BillingReportDialog";
@@ -66,6 +67,7 @@ function AdminDialogsHost() {
   const [paymentDetail, setPaymentDetail] = useState<PaymentDetailOpenArgs | null>(null);
   const [notifications, setNotifications] = useState<NotificationsOpenArgs | null>(null);
   const [continueEntry, setContinueEntry] = useState<ContinueEntryOpenArgs | null>(null);
+  const [whatsapp, setWhatsapp] = useState<WhatsAppOpenArgs | null>(null);
   const [requestShare, setRequestShare] = useState<SupplierRequestShareOpenArgs | null>(null);
   const [supplierReport, setSupplierReport] = useState<SupplierReportOpenArgs | null>(null);
   const [billingReport, setBillingReport] = useState<BillingReportOpenArgs | null>(null);
@@ -184,7 +186,12 @@ function AdminDialogsHost() {
     window.openReactSupplierRequestShare = (cards, resolve) => {
       setRequestShare({ key: Date.now(), cards, resolve });
     };
+    // Chamado pelo botão "Conectar WhatsApp" de Configurações (app.js).
+    window.openReactWhatsApp = () => {
+      setWhatsapp({ key: Date.now() });
+    };
     return () => {
+      delete window.openReactWhatsApp;
       delete window.openReactSupplierRequestShare;
       delete window.openReactSupplierReport;
       delete window.openReactBillingReport;
@@ -277,6 +284,13 @@ function AdminDialogsHost() {
           key={notifications.key}
           args={notifications}
           onClosed={() => setNotifications((current) => (current?.key === notifications.key ? null : current))}
+        />
+      )}
+      {whatsapp && (
+        <WhatsAppDialog
+          key={whatsapp.key}
+          args={whatsapp}
+          onClosed={() => setWhatsapp((current) => (current?.key === whatsapp.key ? null : current))}
         />
       )}
       {requestShare && (
@@ -418,6 +432,7 @@ declare global {
     openReactPaymentDetail?: (kind: "client" | "supplier", payment: PaymentRecord | SupplierPaymentRecord) => void;
     openReactNotifications?: () => void;
     openReactContinueEntry?: (resolve: (choice: string) => void) => void;
+    openReactWhatsApp?: () => void;
     openReactSupplierRequestShare?: (cards: SupplierRequestShareCard[], resolve: () => void) => void;
     openReactSupplierReport?: (payableId: string) => void;
     openReactBillingReport?: (billingId: string) => void;
