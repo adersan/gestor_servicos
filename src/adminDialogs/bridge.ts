@@ -177,6 +177,7 @@ export interface SupplierReportView {
 
 export interface SupplierModuleBridge {
   supplierReportViewData: (payableId: string) => SupplierReportView | null;
+  shareSupplierRequests: (supplierId: string, selectedIds: string[], includeGreeting: boolean) => Promise<void>;
   cancelSupplierEntry: (input: { entryId: string; reason: string }, opts: { onCommitted?: () => void }) => SaveResult;
   supplierCancelDescription: (entry: SupplierEntryRecord) => string;
   saveSupplierPayableBaixa: (input: SupplierBaixaInput, opts: { onCommitted?: () => void }) => SaveResult;

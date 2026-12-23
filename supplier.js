@@ -1188,13 +1188,12 @@ ${blocked.length} serviço(s) já possuem lançamentos e serão mantidos.` : ""}
     setTimeout(() => { if (!handled) window.open(fallbackUrl, "_blank", "noopener"); }, 1500);
   }
 
-  async function shareSupplierRequests(supplierId) {
+  // Compartilha os servicos marcados com o fornecedor. A janela antiga le as caixas da tela e a
+  // React manda os ids marcados; a regra de envio (grupo, telefone, WhatsApp) e a mesma.
+  async function shareSupplierRequests(supplierId, selectedIds, includeGreeting) {
     const supplier = supplierById(supplierId);
-    const selectedIds = [...document.querySelectorAll(`[data-supplier-share-entry="${supplierId}"]:checked`)]
-      .map((field) => field.value);
     const entries = state.supplierEntries.filter((item) => selectedIds.includes(item.id));
     if (!supplier || !entries.length) return showAppAlert("Selecione pelo menos um serviço.", { type: "warning" });
-    const includeGreeting = document.querySelector(`[data-supplier-share-greeting="${supplierId}"]`)?.checked;
     const text = supplierRequestMessage(supplier, entries, includeGreeting);
     if (supplier.whatsappDestination === "group") {
       const mobileShare = navigator.share && window.matchMedia("(pointer: coarse)").matches;
@@ -1216,38 +1215,68 @@ ${blocked.length} serviço(s) já possuem lançamentos e serão mantidos.` : ""}
     openWhatsApp(`whatsapp://send?phone=${phone}&text=${encodeURIComponent(text)}`, webFallback);
   }
 
-  function offerSupplierRequestShare(entries) {
-    if (!entries?.length) return Promise.resolve();
+  // Dados do dialogo "Enviar servicos agora?": a janela antiga (HTML) e a React desenham a partir disto.
+  function supplierRequestShareData(entries) {
     const grouped = entries.reduce((result, item) => {
       (result[item.supplierId] ||= []).push(item);
       return result;
     }, {});
-    byId("supplierRequestShareList").innerHTML = Object.entries(grouped).map(([supplierId, items]) => {
+    return Object.entries(grouped).map(([supplierId, items]) => {
       const supplier = supplierById(supplierId);
-      const destination = supplier?.whatsappDestination === "group"
-        ? `Grupo: ${supplier.whatsappGroupName || "escolher no WhatsApp"}`
-        : `WhatsApp: ${supplier?.phone || "não cadastrado"}`;
-      const groups = [...new Set(items.map((item) => item.description || ""))];
-      const groupToggles = groups.length > 1 ? `<div class="supplier-share-groups">
+      const isGroup = supplier?.whatsappDestination === "group";
+      const names = [...new Set(items.map((item) => item.description || ""))];
+      return {
+        supplierId,
+        name: supplier?.name || "Fornecedor",
+        isGroup,
+        destination: isGroup
+          ? `Grupo: ${supplier.whatsappGroupName || "escolher no WhatsApp"}`
+          : `WhatsApp: ${supplier?.phone || "não cadastrado"}`,
+        groups: names.map((name) => ({
+          name: name || "Sem descrição",
+          count: items.filter((item) => (item.description || "") === name).length,
+        })),
+        items: items.map((item) => ({
+          id: item.id,
+          reference: item.reference || "Sem referência",
+          description: item.description || "",
+          groupIndex: names.indexOf(item.description || ""),
+        })),
+      };
+    });
+  }
+
+  function reactSupplierRequestShareEnabled() {
+    return localStorage.getItem("gestor-servicos-react-enviar-fornecedor") !== "0" && typeof window.openReactSupplierRequestShare === "function";
+  }
+
+  function offerSupplierRequestShare(entries) {
+    if (!entries?.length) return Promise.resolve();
+    const cards = supplierRequestShareData(entries);
+    if (reactSupplierRequestShareEnabled()) {
+      return new Promise((resolve) => window.openReactSupplierRequestShare(cards, resolve));
+    }
+    byId("supplierRequestShareList").innerHTML = cards.map((card) => {
+      const groupToggles = card.groups.length > 1 ? `<div class="supplier-share-groups">
           <span>Marcar por serviço</span>
-          ${groups.map((name, index) => `<label class="supplier-share-group">
-            <input type="checkbox" data-supplier-share-group="${supplierId}" data-group-index="${index}" checked>
-            <span>${escapeHtml(name || "Sem descrição")} (${items.filter((item) => (item.description || "") === name).length})</span>
+          ${card.groups.map((group, index) => `<label class="supplier-share-group">
+            <input type="checkbox" data-supplier-share-group="${card.supplierId}" data-group-index="${index}" checked>
+            <span>${escapeHtml(group.name)} (${group.count})</span>
           </label>`).join("")}
         </div>` : "";
       return `<section class="supplier-request-share-card">
-        <div><h3>${escapeHtml(supplier?.name || "Fornecedor")}</h3><span>${escapeHtml(destination)}</span></div>
+        <div><h3>${escapeHtml(card.name)}</h3><span>${escapeHtml(card.destination)}</span></div>
         ${groupToggles}
-        ${items.map((item) => `<label class="supplier-share-option">
-          <input type="checkbox" value="${item.id}" data-supplier-share-entry="${supplierId}" data-group-index="${groups.indexOf(item.description || "")}" checked>
-          <span><strong>${escapeHtml(item.reference || "Sem referência")}</strong><small>${escapeHtml(item.description)}</small></span>
+        ${card.items.map((item) => `<label class="supplier-share-option">
+          <input type="checkbox" value="${item.id}" data-supplier-share-entry="${card.supplierId}" data-group-index="${item.groupIndex}" checked>
+          <span><strong>${escapeHtml(item.reference)}</strong><small>${escapeHtml(item.description)}</small></span>
         </label>`).join("")}
         <label class="supplier-share-greeting">
-          <input type="checkbox" data-supplier-share-greeting="${supplierId}">
+          <input type="checkbox" data-supplier-share-greeting="${card.supplierId}">
           <span>Incluir saudação</span>
         </label>
-        <button class="primary" type="button" data-share-new-supplier-entries="${supplierId}">
-          ${supplier?.whatsappDestination === "group" ? "Compartilhar no WhatsApp" : "Enviar pelo WhatsApp"}
+        <button class="primary" type="button" data-share-new-supplier-entries="${card.supplierId}">
+          ${card.isGroup ? "Compartilhar no WhatsApp" : "Enviar pelo WhatsApp"}
         </button>
       </section>`;
     }).join("");
@@ -2548,7 +2577,12 @@ Senha: ${issued.password}`;
     const shareNewEntries = event.target.closest("[data-share-new-supplier-entries]");
     if (shareNewEntries) {
       try {
-        await shareSupplierRequests(shareNewEntries.dataset.shareNewSupplierEntries);
+        const shareSupplierId = shareNewEntries.dataset.shareNewSupplierEntries;
+        await shareSupplierRequests(
+          shareSupplierId,
+          [...document.querySelectorAll(`[data-supplier-share-entry="${shareSupplierId}"]:checked`)].map((field) => field.value),
+          Boolean(document.querySelector(`[data-supplier-share-greeting="${shareSupplierId}"]`)?.checked)
+        );
         // Fecha quando todos os fornecedores ja foram enviados; para compartilhar de novo
         // existe o botao nos Detalhes do lancamento (cliente e fornecedor).
         shareNewEntries.textContent = "Compartilhado";
@@ -2799,6 +2833,7 @@ Senha: ${issued.password}`;
     clientEntrySelection,
     createForClientEntries,
     offerSupplierRequestShare,
+    shareSupplierRequests,
     addClientSupplierService,
     syncClientEntryServiceSelection,
     resolveSupplierSearchOnEnter,
