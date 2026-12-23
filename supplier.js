@@ -2009,21 +2009,36 @@
     else form.requestSubmit(form.querySelector('button[value="default"]'));
   });
 
-  byId("supplierCancelForm").addEventListener("submit", (event) => {
-    if (event.submitter?.value === "cancel") return;
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const entry = state.supplierEntries.find((item) => item.id === data.get("entryId"));
-    if (!entry || entry.payableId) return;
+  // Gravacao de "Cancelar servico do fornecedor" (dialogo antigo e React). Recebe { entryId, reason };
+  // zera o custo, mantem o registro no historico. Devolve { ok:false, error, field } ou { ok:true }.
+  function cancelSupplierEntry(input, { onCommitted } = {}) {
+    const entry = state.supplierEntries.find((item) => item.id === input.entryId);
+    if (!entry || entry.payableId) return { ok: false, error: "Este serviço já está em uma conta a pagar e não pode ser cancelado." };
+    const reason = String(input.reason || "").trim();
+    if (!reason) return { ok: false, error: "Informe o motivo do cancelamento.", field: "reason" };
     entry.cancellationOriginalAmount = Number(entry.amount);
-    entry.cancellationReason = String(data.get("reason") || "").trim();
+    entry.cancellationReason = reason;
     entry.amount = 0;
     entry.status = "Cancelado";
     entry.lastChangedBy = "Administrador";
     entry.updatedAt = new Date().toISOString();
-    event.currentTarget.closest("dialog").close();
+    onCommitted?.();
     saveState();
     showAppAlert("Lançamento do fornecedor cancelado com sucesso.", { type: "success" });
+    return { ok: true };
+  }
+
+  function supplierCancelDescription(entry) {
+    return `${entry.description} · ${entry.reference || "Sem referência"} · ${supplierById(entry.supplierId)?.name || ""}`;
+  }
+
+  byId("supplierCancelForm").addEventListener("submit", (event) => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const result = cancelSupplierEntry({ entryId: data.get("entryId"), reason: data.get("reason") }, { onCommitted: () => form.closest("dialog").close() });
+    if (!result.ok && result.field) showAppAlert(result.error, { type: "warning" });
   });
 
   // Gravacao de "Gerar conta a pagar" (dialogo antigo e React em src/adminDialogs). Recebe
@@ -2501,12 +2516,18 @@ Senha: ${issued.password}`;
       const entry = state.supplierEntries.find((item) => item.id === cancelEntry.dataset.cancelSupplierEntry);
       if (entry?.payableId) showAppAlert("Este serviço já está em uma conta a pagar e não pode ser cancelado.", { type: "warning" });
       else if (entry) {
-        const form = byId("supplierCancelForm");
-        form.reset();
-        form.elements.entryId.value = entry.id;
-        byId("supplierCancelDescription").textContent = `${entry.description} · ${entry.reference || "Sem referência"} · ${supplierById(entry.supplierId)?.name || ""}`;
-        byId("supplierCancelDialog").showModal();
-        setTimeout(() => form.elements.reason.focus(), 0);
+        // "Cancelar servico do fornecedor" em React (src/adminDialogs): ligado por padrao para todos
+        // desde 2026-12-22; ?newCancelarFornecedor=0 volta ao dialogo antigo naquele aparelho.
+        if (localStorage.getItem("gestor-servicos-react-cancelar-fornecedor") !== "0" && typeof window.openReactSupplierCancel === "function") {
+          window.openReactSupplierCancel(entry);
+        } else {
+          const form = byId("supplierCancelForm");
+          form.reset();
+          form.elements.entryId.value = entry.id;
+          byId("supplierCancelDescription").textContent = supplierCancelDescription(entry);
+          byId("supplierCancelDialog").showModal();
+          setTimeout(() => form.elements.reason.focus(), 0);
+        }
       }
     }
     const deleteSupplier = event.target.closest("[data-delete-supplier]");
@@ -2647,6 +2668,8 @@ Senha: ${issued.password}`;
     removeClientSupplierServiceById,
     // Para o React (src/adminDialogs): gravacao e as mesmas buscas/rotulos do dialogo antigo.
     saveSupplierEntry,
+    cancelSupplierEntry,
+    supplierCancelDescription,
     saveSupplierPayableBaixa,
     saveSupplierAdvancePayment,
     supplierBaixaPrefill,

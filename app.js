@@ -3513,15 +3513,12 @@ function applyServiceStatus(entry, status, changedAt = new Date().toISOString())
     });
 }
 
-function openServiceCancellation(entry) {
-  if (!entry) return;
-  if (entry.billingId) {
-    showAppAlert("Este serviço já está em uma cobrança. Cancele a cobrança primeiro para alterar o lançamento.", { type: "warning" });
-    return;
-  }
-  const form = document.getElementById("cancelServiceForm");
-  form.reset();
-  form.elements.entryId.value = entry.id;
+// Texto e opcoes que o dialogo de cancelar/excluir mostra para um lancamento (antigo e React).
+function serviceActionSummary(entry) {
+  return `${entry.description} · ${entry.reference || "Sem referência"} · ${clientById(entry.clientId)?.name || ""}`;
+}
+
+function cancelServiceOptions(entry) {
   const group = cancellationGroup(entry);
   const complementary = group.filter((item) => item.id !== entry.id && item.isSecondary && item.status !== "Cancelado");
   const linkedEntryIds = new Set(group.map((item) => item.id));
@@ -3530,10 +3527,45 @@ function openServiceCancellation(entry) {
     && item.status !== "Cancelado"
     && !item.payableId
   );
-  document.getElementById("cancelServiceDescription").textContent =
-    `${entry.description} · ${entry.reference || "Sem referência"} · ${clientById(entry.clientId)?.name || ""}`;
-  document.getElementById("cancelComplementaryOption").classList.toggle("hidden", !complementary.length || entry.isSecondary);
-  document.getElementById("cancelSupplierOption").classList.toggle("hidden", !supplierEntries.length);
+  return {
+    description: serviceActionSummary(entry),
+    hasComplementary: Boolean(complementary.length) && !entry.isSecondary,
+    hasSupplier: Boolean(supplierEntries.length)
+  };
+}
+
+function deleteServiceOptions(entry) {
+  const group = cancellationGroup(entry);
+  const complementary = group.filter((item) => item.id !== entry.id && item.isSecondary);
+  const linkedEntryIds = new Set(group.map((item) => item.id));
+  const supplierEntries = state.supplierEntries.filter((item) => linkedEntryIds.has(item.clientServiceEntryId));
+  return {
+    description: serviceActionSummary(entry),
+    hasComplementary: Boolean(complementary.length) && !entry.isSecondary,
+    hasRemovableSupplier: supplierEntries.some((item) => !item.payableId),
+    hasLockedSupplier: supplierEntries.some((item) => item.payableId)
+  };
+}
+
+// "Cancelar servico" e "Excluir lancamento" em React (src/adminDialogs): ligados por padrao para todos
+// desde 2026-12-22; ?newCancelarServico=0 / ?newExcluirServico=0 voltam aos antigos naquele aparelho.
+function openServiceCancellation(entry) {
+  if (!entry) return;
+  if (entry.billingId) {
+    showAppAlert("Este serviço já está em uma cobrança. Cancele a cobrança primeiro para alterar o lançamento.", { type: "warning" });
+    return;
+  }
+  if (reactDialogEnabled("gestor-servicos-react-cancelar-servico", "openReactCancelService")) {
+    window.openReactCancelService(entry);
+    return;
+  }
+  const form = document.getElementById("cancelServiceForm");
+  form.reset();
+  form.elements.entryId.value = entry.id;
+  const options = cancelServiceOptions(entry);
+  document.getElementById("cancelServiceDescription").textContent = options.description;
+  document.getElementById("cancelComplementaryOption").classList.toggle("hidden", !options.hasComplementary);
+  document.getElementById("cancelSupplierOption").classList.toggle("hidden", !options.hasSupplier);
   document.getElementById("cancelServiceDialog").showModal();
   setTimeout(() => form.elements.reason.focus(), 0);
 }
@@ -3544,20 +3576,18 @@ function openServiceDeletion(entry) {
     showAppAlert("Este serviço já está em uma cobrança. Exclua a cobrança primeiro para remover o lançamento.", { type: "warning" });
     return;
   }
+  if (reactDialogEnabled("gestor-servicos-react-excluir-servico", "openReactDeleteService")) {
+    window.openReactDeleteService(entry);
+    return;
+  }
   const form = document.getElementById("deleteServiceForm");
   form.reset();
   form.elements.entryId.value = entry.id;
-  const group = cancellationGroup(entry);
-  const complementary = group.filter((item) => item.id !== entry.id && item.isSecondary);
-  const linkedEntryIds = new Set(group.map((item) => item.id));
-  const supplierEntries = state.supplierEntries.filter((item) => linkedEntryIds.has(item.clientServiceEntryId));
-  const removableSupplierEntries = supplierEntries.filter((item) => !item.payableId);
-  const lockedSupplierEntries = supplierEntries.filter((item) => item.payableId);
-  document.getElementById("deleteServiceDescription").textContent =
-    `${entry.description} · ${entry.reference || "Sem referência"} · ${clientById(entry.clientId)?.name || ""}`;
-  document.getElementById("deleteComplementaryOption").classList.toggle("hidden", !complementary.length || entry.isSecondary);
-  document.getElementById("deleteSupplierOption").classList.toggle("hidden", !removableSupplierEntries.length);
-  document.getElementById("deleteSupplierLockedNote").classList.toggle("hidden", !lockedSupplierEntries.length);
+  const options = deleteServiceOptions(entry);
+  document.getElementById("deleteServiceDescription").textContent = options.description;
+  document.getElementById("deleteComplementaryOption").classList.toggle("hidden", !options.hasComplementary);
+  document.getElementById("deleteSupplierOption").classList.toggle("hidden", !options.hasRemovableSupplier);
+  document.getElementById("deleteSupplierLockedNote").classList.toggle("hidden", !options.hasLockedSupplier);
   document.getElementById("deleteServiceDialog").showModal();
 }
 
@@ -6392,17 +6422,16 @@ document.getElementById("serviceForm").addEventListener("submit", async (event) 
   await finishNewServiceEntry(result);
 });
 
-document.getElementById("cancelServiceForm").addEventListener("submit", (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  const entry = state.services.find((item) => item.id === data.get("entryId"));
-  if (!entry) return;
-  const reason = String(data.get("reason") || "").trim();
-  if (!reason) return;
+// Gravacao de "Cancelar servico" (dialogo antigo e React). Recebe { entryId, reason,
+// cancelComplementary, cancelSupplier }; devolve { ok:false, error, field } ou { ok:true }.
+function cancelServiceEntry(input, { onCommitted } = {}) {
+  const entry = state.services.find((item) => item.id === input.entryId);
+  if (!entry) return { ok: false, error: "Lançamento não encontrado." };
+  const reason = String(input.reason || "").trim();
+  if (!reason) return { ok: false, error: "Informe o motivo do cancelamento.", field: "reason" };
   const group = cancellationGroup(entry);
   const targets = [entry];
-  if (data.get("cancelComplementary") === "on" && !entry.isSecondary) {
+  if (input.cancelComplementary && !entry.isSecondary) {
     targets.push(...group.filter((item) => item.id !== entry.id && item.isSecondary));
   }
   const targetIds = new Set(targets.map((item) => item.id));
@@ -6415,7 +6444,7 @@ document.getElementById("cancelServiceForm").addEventListener("submit", (event) 
     item.status = "Cancelado";
     item.updatedAt = now;
   });
-  if (!entry.isSecondary && data.get("cancelComplementary") !== "on") {
+  if (!entry.isSecondary && !input.cancelComplementary) {
     const activeComplementaryIds = new Set(group
       .filter((item) => item.id !== entry.id && item.isSecondary && item.status !== "Cancelado")
       .map((item) => item.id));
@@ -6436,7 +6465,7 @@ document.getElementById("cancelServiceForm").addEventListener("submit", (event) 
         item.updatedAt = now;
       });
   }
-  if (data.get("cancelSupplier") === "on") {
+  if (input.cancelSupplier) {
     state.supplierEntries
       .filter((item) => targetIds.has(item.clientServiceEntryId) && !item.payableId)
       .forEach((item) => {
@@ -6458,24 +6487,24 @@ document.getElementById("cancelServiceForm").addEventListener("submit", (event) 
         item.updatedAt = now;
       });
   }
-  event.currentTarget.closest("dialog").close();
+  onCommitted?.();
   saveState();
   showAppAlert("Serviço cancelado com sucesso.", { type: "success" });
-});
+  return { ok: true };
+}
 
-document.getElementById("deleteServiceForm").addEventListener("submit", (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  const entry = state.services.find((item) => item.id === data.get("entryId"));
-  if (!entry) return;
+// Gravacao de "Excluir lancamento" (dialogo antigo e React). Recebe { entryId, deleteComplementary,
+// deleteSupplier }; lancamentos de fornecedor ja em conta a pagar sao preservados.
+function deleteServiceEntry(input, { onCommitted } = {}) {
+  const entry = state.services.find((item) => item.id === input.entryId);
+  if (!entry) return { ok: false, error: "Lançamento não encontrado." };
   const group = cancellationGroup(entry);
   const targets = [entry];
-  if (data.get("deleteComplementary") === "on" && !entry.isSecondary) {
+  if (input.deleteComplementary && !entry.isSecondary) {
     targets.push(...group.filter((item) => item.id !== entry.id && item.isSecondary));
   }
   const targetIds = new Set(targets.map((item) => item.id));
-  if (data.get("deleteSupplier") === "on") {
+  if (input.deleteSupplier) {
     state.supplierEntries = state.supplierEntries.filter((item) =>
       !targetIds.has(item.clientServiceEntryId) || Boolean(item.payableId)
     );
@@ -6483,7 +6512,7 @@ document.getElementById("deleteServiceForm").addEventListener("submit", (event) 
   state.supplierEntries.forEach((item) => {
     if (targetIds.has(item.clientServiceEntryId)) item.clientServiceEntryId = null;
   });
-  if (!entry.isSecondary && data.get("deleteComplementary") !== "on") {
+  if (!entry.isSecondary && !input.deleteComplementary) {
     group.filter((item) => item.id !== entry.id && item.isSecondary).forEach((item) => {
       item.primaryEntryId = null;
       item.isSecondary = false;
@@ -6492,9 +6521,32 @@ document.getElementById("deleteServiceForm").addEventListener("submit", (event) 
     });
   }
   state.services = state.services.filter((item) => !targetIds.has(item.id));
-  event.currentTarget.closest("dialog").close();
+  onCommitted?.();
   saveState();
   showAppAlert("Lançamento excluído com sucesso.", { type: "success" });
+  return { ok: true };
+}
+
+document.getElementById("cancelServiceForm").addEventListener("submit", (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  cancelServiceEntry({
+    entryId: data.get("entryId"), reason: data.get("reason"),
+    cancelComplementary: data.get("cancelComplementary") === "on", cancelSupplier: data.get("cancelSupplier") === "on"
+  }, { onCommitted: () => form.closest("dialog").close() });
+});
+
+document.getElementById("deleteServiceForm").addEventListener("submit", (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  deleteServiceEntry({
+    entryId: data.get("entryId"),
+    deleteComplementary: data.get("deleteComplementary") === "on", deleteSupplier: data.get("deleteSupplier") === "on"
+  }, { onCommitted: () => form.closest("dialog").close() });
 });
 
 document.getElementById("paymentLinkForm").addEventListener("submit", async (event) => {
@@ -12600,7 +12652,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=307").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=308").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

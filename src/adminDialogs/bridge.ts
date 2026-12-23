@@ -2,7 +2,7 @@
  * Ponte tipada dos dialogos do admin em React com o app.js. A gravacao e sempre a do app.js
  * (savePayment etc.); aqui so leitura de estado e rotulos/buscas, iguais as do vanilla.
  */
-import type { Client } from "@/types/global";
+import type { Client, ServiceEntry } from "@/types/global";
 
 export interface PaymentRecord {
   id: string;
@@ -155,7 +155,12 @@ export interface SupplierPaymentRecord {
 export interface SupplierBaixaInput { payableId: string; supplierId: string; date: string; amount: string; method: string; note: string }
 export interface SupplierAdvancePaymentInput { paymentId: string; payableId: string; supplierId: string; date: string; amount: string; method: string; note: string }
 
+export interface CancelServiceInput { entryId: string; reason: string; cancelComplementary: boolean; cancelSupplier: boolean }
+export interface DeleteServiceInput { entryId: string; deleteComplementary: boolean; deleteSupplier: boolean }
+
 export interface SupplierModuleBridge {
+  cancelSupplierEntry: (input: { entryId: string; reason: string }, opts: { onCommitted?: () => void }) => SaveResult;
+  supplierCancelDescription: (entry: SupplierEntryRecord) => string;
   saveSupplierPayableBaixa: (input: SupplierBaixaInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveSupplierAdvancePayment: (input: SupplierAdvancePaymentInput, opts: { onCommitted?: () => void }) => SaveResult;
   supplierBaixaPrefill: (payable: SupplierPayableRecord, mode: string) => { amount: string; method: string; note: string };
@@ -209,6 +214,10 @@ interface Bridge {
   currentOperationalWeek: () => { startDate: string; endDate: string };
   saveClient: (input: ClientInput, opts: { onCommitted?: () => void }) => SaveResult;
   formatCpfCnpjInput: (value: string) => string;
+  cancelServiceOptions: (entry: ServiceEntry) => { description: string; hasComplementary: boolean; hasSupplier: boolean };
+  deleteServiceOptions: (entry: ServiceEntry) => { description: string; hasComplementary: boolean; hasRemovableSupplier: boolean; hasLockedSupplier: boolean };
+  cancelServiceEntry: (input: CancelServiceInput, opts: { onCommitted?: () => void }) => SaveResult;
+  deleteServiceEntry: (input: DeleteServiceInput, opts: { onCommitted?: () => void }) => SaveResult;
   savePaymentMethod: (input: PaymentMethodInput, opts: { onCommitted?: () => void }) => SaveResult;
   savePriceTable: (input: PriceTableInput, opts: { onCommitted?: () => void }) => SaveResult;
   saveCatalogItem: (input: CatalogInput, opts: { onCommitted?: () => void }) => SaveResult;

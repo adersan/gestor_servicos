@@ -10,11 +10,19 @@ import type {
   BillingRecord, CatalogRecord, PaymentMethodRecord, PaymentRecord, SupplierEntryRecord, SupplierFormRecord, SupplierPayableRecord,
   SupplierPaymentRecord, SupplierServiceRecord
 } from "@/adminDialogs/bridge";
-import type { Client } from "@/types/global";
+import type { Client, ServiceEntry } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
+import {
+  CancelServiceDialog,
+  DeleteServiceDialog,
+  SupplierCancelDialog,
+  type CancelServiceOpenArgs,
+  type DeleteServiceOpenArgs,
+  type SupplierCancelOpenArgs
+} from "@/adminDialogs/ConfirmDialogs";
 import { PaymentMethodDialog, PriceTableDialog, type PaymentMethodOpenArgs, type PriceTableOpenArgs } from "@/adminDialogs/SmallFormDialogs";
 import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
 import { SupplierPayableDialog, type SupplierPayableOpenArgs } from "@/adminDialogs/SupplierPayableDialog";
@@ -38,6 +46,9 @@ function AdminDialogsHost() {
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
+  const [cancelService, setCancelService] = useState<CancelServiceOpenArgs | null>(null);
+  const [deleteService, setDeleteService] = useState<DeleteServiceOpenArgs | null>(null);
+  const [supplierCancel, setSupplierCancel] = useState<SupplierCancelOpenArgs | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOpenArgs | null>(null);
   const [priceTable, setPriceTable] = useState<PriceTableOpenArgs | null>(null);
   const [supplierPayment, setSupplierPayment] = useState<SupplierPaymentOpenArgs | null>(null);
@@ -91,7 +102,18 @@ function AdminDialogsHost() {
     window.openReactPriceTable = (originalName = "") => {
       setPriceTable({ key: Date.now(), originalName: originalName || "" });
     };
+    // Chamados por openServiceCancellation/openServiceDeletion (app.js) e pelo cancelar do fornecedor (supplier.js).
+    window.openReactCancelService = (entry) => {
+      setCancelService({ key: Date.now(), entry });
+    };
+    window.openReactDeleteService = (entry) => {
+      setDeleteService({ key: Date.now(), entry });
+    };
+    window.openReactSupplierCancel = (entry) => {
+      setSupplierCancel({ key: Date.now(), entry });
+    };
     return () => {
+      delete window.openReactCancelService; delete window.openReactDeleteService; delete window.openReactSupplierCancel;
       delete window.openReactPaymentMethod; delete window.openReactPriceTable;
       delete window.openReactSupplierPayment; delete window.openReactSupplierAdvancePayment;
       delete window.openReactSupplierPayable;
@@ -129,6 +151,27 @@ function AdminDialogsHost() {
           key={supplierEntry.key}
           args={supplierEntry}
           onClosed={() => setSupplierEntry((current) => (current?.key === supplierEntry.key ? null : current))}
+        />
+      )}
+      {cancelService && (
+        <CancelServiceDialog
+          key={cancelService.key}
+          args={cancelService}
+          onClosed={() => setCancelService((current) => (current?.key === cancelService.key ? null : current))}
+        />
+      )}
+      {deleteService && (
+        <DeleteServiceDialog
+          key={deleteService.key}
+          args={deleteService}
+          onClosed={() => setDeleteService((current) => (current?.key === deleteService.key ? null : current))}
+        />
+      )}
+      {supplierCancel && (
+        <SupplierCancelDialog
+          key={supplierCancel.key}
+          args={supplierCancel}
+          onClosed={() => setSupplierCancel((current) => (current?.key === supplierCancel.key ? null : current))}
         />
       )}
       {paymentMethod && (
@@ -203,6 +246,9 @@ declare global {
     openReactCatalogForm?: (item?: CatalogRecord | null) => void;
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
     openReactSupplierPayable?: () => void;
+    openReactCancelService?: (entry: ServiceEntry) => void;
+    openReactDeleteService?: (entry: ServiceEntry) => void;
+    openReactSupplierCancel?: (entry: SupplierEntryRecord) => void;
     openReactPaymentMethod?: (item?: PaymentMethodRecord | null) => void;
     openReactPriceTable?: (originalName?: string) => void;
     openReactSupplierPayment?: (payable: SupplierPayableRecord, mode?: string) => void;
