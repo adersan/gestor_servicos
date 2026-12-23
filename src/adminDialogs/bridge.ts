@@ -215,6 +215,7 @@ interface Bridge {
   saveClient: (input: ClientInput, opts: { onCommitted?: () => void }) => SaveResult;
   formatCpfCnpjInput: (value: string) => string;
   generatePaymentLink: (input: { clientId: string; amount: string }) => Promise<{ ok: true; url: string } | { ok: false; error: string; kind: "warning" | "error"; field?: string }>;
+  generateTrackingLink: (input: { clientId: string; startDate: string; endDate: string; validDays: string; allowRequests: boolean; visibleServiceIds: string[] }) => Promise<{ ok: true; url: string; identifier: string; password: string } | { ok: false; error: string; kind: "warning" | "error"; field?: string }>;
   sharePaymentLinkViaWhatsApp: (clientId: string, url: string) => void;
   copyText: (value: string, label: string) => Promise<void>;
   cancelServiceOptions: (entry: ServiceEntry) => { description: string; hasComplementary: boolean; hasSupplier: boolean };

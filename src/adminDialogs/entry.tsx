@@ -25,6 +25,7 @@ import {
 } from "@/adminDialogs/ConfirmDialogs";
 import { PaymentLinkDialog, type PaymentLinkOpenArgs } from "@/adminDialogs/PaymentLinkDialog";
 import { PaymentMethodDialog, PriceTableDialog, type PaymentMethodOpenArgs, type PriceTableOpenArgs } from "@/adminDialogs/SmallFormDialogs";
+import { TrackingDialog, type TrackingOpenArgs } from "@/adminDialogs/TrackingDialog";
 import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
 import { SupplierPayableDialog, type SupplierPayableOpenArgs } from "@/adminDialogs/SupplierPayableDialog";
 import {
@@ -47,6 +48,7 @@ function AdminDialogsHost() {
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
+  const [tracking, setTracking] = useState<TrackingOpenArgs | null>(null);
   const [paymentLink, setPaymentLink] = useState<PaymentLinkOpenArgs | null>(null);
   const [cancelService, setCancelService] = useState<CancelServiceOpenArgs | null>(null);
   const [deleteService, setDeleteService] = useState<DeleteServiceOpenArgs | null>(null);
@@ -118,7 +120,12 @@ function AdminDialogsHost() {
     window.openReactPaymentLink = () => {
       setPaymentLink({ key: Date.now() });
     };
+    // Chamado por openTrackingForm (app.js): "Acompanhamento do cliente".
+    window.openReactTracking = (clientId = "") => {
+      setTracking({ key: Date.now(), clientId: clientId || "" });
+    };
     return () => {
+      delete window.openReactTracking;
       delete window.openReactPaymentLink;
       delete window.openReactCancelService; delete window.openReactDeleteService; delete window.openReactSupplierCancel;
       delete window.openReactPaymentMethod; delete window.openReactPriceTable;
@@ -158,6 +165,13 @@ function AdminDialogsHost() {
           key={supplierEntry.key}
           args={supplierEntry}
           onClosed={() => setSupplierEntry((current) => (current?.key === supplierEntry.key ? null : current))}
+        />
+      )}
+      {tracking && (
+        <TrackingDialog
+          key={tracking.key}
+          args={tracking}
+          onClosed={() => setTracking((current) => (current?.key === tracking.key ? null : current))}
         />
       )}
       {paymentLink && (
@@ -261,6 +275,7 @@ declare global {
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
     openReactSupplierPayable?: () => void;
     openReactPaymentLink?: () => void;
+    openReactTracking?: (clientId?: string) => void;
     openReactCancelService?: (entry: ServiceEntry) => void;
     openReactDeleteService?: (entry: ServiceEntry) => void;
     openReactSupplierCancel?: (entry: SupplierEntryRecord) => void;

@@ -3164,9 +3164,13 @@ async function renderTrackingLinksPanel() {
 }
 
 function openTrackingForm() {
+  const preferredClient = uniqueClientMatch(document.getElementById("serviceClientNameFilter").value);
+  if (reactDialogEnabled("gestor-servicos-react-acompanhamento-cliente", "openReactTracking")) {
+    window.openReactTracking(preferredClient?.id || "");
+    return;
+  }
   const form = document.getElementById("trackingForm");
   form.reset();
-  const preferredClient = uniqueClientMatch(document.getElementById("serviceClientNameFilter").value);
   form.elements.clientId.value = preferredClient?.id || "";
   form.elements.clientSearch.value = clientOptionLabel(preferredClient);
   const week = currentOperationalWeek();
@@ -6749,26 +6753,12 @@ document.getElementById("paymentMethodForm").addEventListener("submit", (event) 
   }
 });
 
-document.getElementById("trackingForm").addEventListener("submit", async (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const form = event.currentTarget;
-  syncTrackingClientSelection();
-  if (!form.elements.clientId.value) {
-    showAppAlert("Selecione um cliente válido da lista.", { type: "warning" });
-    form.elements.clientSearch.focus();
-    return;
-  }
-  if (form.elements.endDate.value < form.elements.startDate.value) {
-    showAppAlert("A data final deve ser igual ou posterior à data inicial.", { type: "warning" });
-    return;
-  }
-
-  const button = event.submitter;
-  button.disabled = true;
-  button.textContent = "Gerando link...";
-  const formData = new FormData(form);
-  const visibleServiceIds = formData.getAll("visibleServiceId");
+// Geracao do link de acompanhamento (dialogo antigo e React em src/adminDialogs). Recebe
+// { clientId, startDate, endDate, validDays, allowRequests, visibleServiceIds }. Abre o WhatsApp
+// com a mensagem e devolve { ok:true, url, identifier, password } ou { ok:false, error, kind, field }.
+async function generateTrackingLink(input) {
+  if (!clientById(input.clientId)) return { ok: false, error: "Selecione um cliente válido da lista.", kind: "warning", field: "clientSearch" };
+  if (input.endDate < input.startDate) return { ok: false, error: "A data final deve ser igual ou posterior à data inicial.", kind: "warning", field: "endDate" };
   try {
     const { data } = await window.supabaseClient.auth.getSession();
     const accessToken = data.session?.access_token;
@@ -6780,35 +6770,61 @@ document.getElementById("trackingForm").addEventListener("submit", async (event)
         Authorization: `Bearer ${accessToken}`
       },
       body: JSON.stringify({
-        clientId: form.elements.clientId.value,
-        startDate: form.elements.startDate.value,
-        endDate: form.elements.endDate.value,
-        validDays: Number(form.elements.validDays.value),
-        allowRequests: form.elements.allowRequests.checked,
-        visibleServiceIds
+        clientId: input.clientId,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        validDays: Number(input.validDays),
+        allowRequests: Boolean(input.allowRequests),
+        visibleServiceIds: input.visibleServiceIds || []
       })
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Não foi possível gerar o link.");
-    const client = clientById(form.elements.clientId.value);
+    const client = clientById(input.clientId);
     const url = trackingLinkUrl(result.accessCode, result.fullAccessCode);
-    const requestText = form.elements.allowRequests.checked
-      ? "\n\nNeste link voc\u00EA tamb\u00E9m pode enviar novos pedidos."
+    const requestText = input.allowRequests
+      ? "\n\nNeste link você também pode enviar novos pedidos."
       : "";
-    const text = `Ol\u00E1, ${client?.name || ""}!\n\nAcompanhe seus servi\u00E7os de ${formatDate(form.elements.startDate.value)} a ${formatDate(form.elements.endDate.value)} pelo link abaixo:\n\n${url}${requestText}`;
+    const text = `Olá, ${client?.name || ""}!\n\nAcompanhe seus serviços de ${formatDate(input.startDate)} a ${formatDate(input.endDate)} pelo link abaixo:\n\n${url}${requestText}`;
     const phone = whatsappPhone(client);
     openWhatsApp(
       `whatsapp://send?${phone ? `phone=${phone}&` : ""}text=${encodeURIComponent(text)}`,
       whatsappWebFallback(phone, text)
     );
-    document.getElementById("trackingAccessLink").textContent = url;
+    if (activeRequestsTab === "links") renderTrackingLinksPanel();
+    return { ok: true, url, identifier: result.identifier, password: result.password };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, error: error.message, kind: "error" };
+  }
+}
+
+document.getElementById("trackingForm").addEventListener("submit", async (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  syncTrackingClientSelection();
+  const button = event.submitter;
+  button.disabled = true;
+  button.textContent = "Gerando link...";
+  try {
+    const result = await generateTrackingLink({
+      clientId: form.elements.clientId.value,
+      startDate: form.elements.startDate.value,
+      endDate: form.elements.endDate.value,
+      validDays: form.elements.validDays.value,
+      allowRequests: form.elements.allowRequests.checked,
+      visibleServiceIds: new FormData(form).getAll("visibleServiceId")
+    });
+    if (!result.ok) {
+      showAppAlert(result.error, { type: result.kind });
+      if (result.field) form.elements[result.field]?.focus();
+      return;
+    }
+    document.getElementById("trackingAccessLink").textContent = result.url;
     document.getElementById("trackingAccessIdentifier").textContent = result.identifier;
     document.getElementById("trackingAccessPassword").textContent = result.password;
     document.getElementById("trackingAccessResult").classList.remove("hidden");
-    if (activeRequestsTab === "links") renderTrackingLinksPanel();
-  } catch (error) {
-    console.error(error);
-    showAppAlert(error.message, { type: "error" });
   } finally {
     button.disabled = false;
     button.textContent = "Gerar e compartilhar";
@@ -12676,7 +12692,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=309").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=310").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();
