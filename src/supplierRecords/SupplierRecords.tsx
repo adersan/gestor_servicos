@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CappedGrid } from "@/lib/CappedGrid";
 import { PlusCircle, Search } from "lucide-react";
 
 import { useSupplierRecordsData } from "@/supplierRecords/useSupplierRecordsData";
@@ -51,11 +52,11 @@ export function SupplierRecords() {
       </div>
 
       {suppliers.length ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <CappedGrid className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {suppliers.map((supplier) => (
             <SupplierCard key={supplier.id} supplier={supplier} />
           ))}
-        </div>
+        </CappedGrid>
       ) : (
         <p className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-muted">Nenhum registro por aqui.</p>
       )}

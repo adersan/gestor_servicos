@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CappedGrid } from "@/lib/CappedGrid";
 import { Wallet2, PlusCircle } from "lucide-react";
 
 import { usePaymentMethodsData } from "@/paymentMethods/usePaymentMethodsData";
@@ -47,11 +48,11 @@ export function PaymentMethods() {
       <PaymentMethodFilters filters={filters} onChange={updateFilters} />
 
       {methods.length ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <CappedGrid className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {methods.map((method) => (
             <PaymentMethodCard key={method.id} method={method} />
           ))}
-        </div>
+        </CappedGrid>
       ) : (
         <p className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-muted">Nenhum registro por aqui.</p>
       )}

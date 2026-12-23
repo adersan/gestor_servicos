@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CappedGrid } from "@/lib/CappedGrid";
 import { Receipt, AlertTriangle, FilePlus, Layers } from "lucide-react";
 
 import { PeriodControls } from "@/dashboard/components/PeriodControls";
@@ -115,11 +116,11 @@ export function Billing() {
       />
 
       {items.length ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <CappedGrid className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {items.map((item) => (
             <BillingCard key={item.id} item={item} isAccessOwner={accessBillingByClient.get(item.clientId) === item.id} />
           ))}
-        </div>
+        </CappedGrid>
       ) : (
         <p className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-muted">
           Nenhum registro por aqui.

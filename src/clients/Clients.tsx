@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CappedGrid } from "@/lib/CappedGrid";
 import { Users, UserPlus } from "lucide-react";
 
 import { useClientsData } from "@/clients/useClientsData";
@@ -37,11 +38,11 @@ export function Clients() {
       <ClientsFilters search={search} onSearchChange={setSearch} />
 
       {rows.length ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <CappedGrid className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {rows.map((row) => (
             <ClientCard key={row.client.id} row={row} />
           ))}
-        </div>
+        </CappedGrid>
       ) : (
         <p className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-muted">
           Nenhum registro por aqui.

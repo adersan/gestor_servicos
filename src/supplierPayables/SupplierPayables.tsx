@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CappedGrid } from "@/lib/CappedGrid";
 import { CalendarClock, CheckCircle2, PlusCircle, Wallet } from "lucide-react";
 
 import { StatCard } from "@/components/ui/stat-card";
@@ -66,11 +67,11 @@ export function SupplierPayables() {
       <SupplierPayableFilters filters={filters} onChange={updateFilters} />
 
       {payables.length ? (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        <CappedGrid className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {payables.map((payable) => (
             <SupplierPayableCard key={payable.id} payable={payable} />
           ))}
-        </div>
+        </CappedGrid>
       ) : (
         <p className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-muted">Nenhum registro por aqui.</p>
       )}
