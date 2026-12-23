@@ -1803,16 +1803,62 @@ function archiveAlert(item) {
   }
 }
 
-function renderNotifications() {
+// Dados da Central de alertas (a tela antiga e a versao React leem daqui).
+function notificationPanelData() {
   const alerts = activeAlertItems();
   const visibleAlerts = alerts.filter((item) => !archivedAlertByKey(alertKey(item)));
-  const alertCount = visibleAlerts.length;
   const today = new Date().toISOString().slice(0, 10);
   const receivedToday = state.payments
     .filter((payment) => payment.date === today)
     .reduce((sum, payment) => sum + Number(payment.amount), 0);
   const openTotal = currentBillings()
     .reduce((sum, billing) => sum + billingOpenAmount(billing), 0);
+  const archived = alertMessages.filter((item) => !item.deletedAt).slice(0, 30);
+  return {
+    receivedToday,
+    openTotal,
+    alerts: visibleAlerts.map((item) => ({ key: alertKey(item), type: item.type, title: item.title, detail: item.detail })),
+    archived: archived.map((item) => ({ key: item.key, title: item.title, detail: item.detail, archivedAt: item.archivedAt }))
+  };
+}
+
+function markAlertRead(key) {
+  const item = activeAlertItems().find((alert) => alertKey(alert) === key);
+  if (item) archiveAlert(item);
+  renderNotifications();
+}
+
+function deleteAlertMessage(key) {
+  const message = alertMessages.find((item) => item.key === key);
+  if (message) message.deletedAt = new Date().toISOString();
+  saveAlertMessages();
+  renderNotifications();
+}
+
+// Leva para a tela do alerta (o chamador fecha a janela antes).
+function openAlertTarget(type) {
+  if (type === "service") {
+    document.getElementById("serviceStatusFilter").value = "A fazer";
+    showView("services");
+    renderServices();
+  } else if (type === "request") {
+    document.getElementById("requestStatusFilter").value = "Novo";
+    showView("requests");
+    renderServiceRequests();
+  } else {
+    billingOverdueOnly = true;
+    document.getElementById("billingOverdueStartFilter").value = "";
+    document.getElementById("billingOverdueEndFilter").value = "";
+    showView("billing");
+    renderBillings();
+  }
+}
+
+function renderNotifications() {
+  const alerts = activeAlertItems();
+  const visibleAlerts = alerts.filter((item) => !archivedAlertByKey(alertKey(item)));
+  const alertCount = visibleAlerts.length;
+  const { receivedToday, openTotal } = notificationPanelData();
   const count = document.getElementById("notificationCount");
   count.textContent = alertCount > 99 ? "99+" : String(alertCount);
   count.classList.toggle("hidden", alertCount === 0);
@@ -5518,41 +5564,23 @@ document.addEventListener("click", async (event) => {
   }
   if (event.target.closest("#notificationButton")) {
     renderNotifications();
-    document.getElementById("notificationDialog").showModal();
+    if (reactDialogEnabled("gestor-servicos-react-central-alertas", "openReactNotifications")) window.openReactNotifications();
+    else document.getElementById("notificationDialog").showModal();
   }
   const notificationTarget = event.target.closest("[data-notification-target]");
   const readAlertButton = event.target.closest("[data-read-alert]");
   const deleteAlertMessageButton = event.target.closest("[data-delete-alert-message]");
   if (readAlertButton) {
-    const item = activeAlertItems().find((alert) => alertKey(alert) === readAlertButton.dataset.readAlert);
-    if (item) archiveAlert(item);
-    renderNotifications();
+    markAlertRead(readAlertButton.dataset.readAlert);
     return;
   }
   if (deleteAlertMessageButton) {
-    const message = alertMessages.find((item) => item.key === deleteAlertMessageButton.dataset.deleteAlertMessage);
-    if (message) message.deletedAt = new Date().toISOString();
-    saveAlertMessages();
-    renderNotifications();
+    deleteAlertMessage(deleteAlertMessageButton.dataset.deleteAlertMessage);
     return;
   }
   if (notificationTarget) {
     document.getElementById("notificationDialog").close();
-    if (notificationTarget.dataset.notificationTarget === "service") {
-      document.getElementById("serviceStatusFilter").value = "A fazer";
-      showView("services");
-      renderServices();
-    } else if (notificationTarget.dataset.notificationTarget === "request") {
-      document.getElementById("requestStatusFilter").value = "Novo";
-      showView("requests");
-      renderServiceRequests();
-    } else {
-      billingOverdueOnly = true;
-      document.getElementById("billingOverdueStartFilter").value = "";
-      document.getElementById("billingOverdueEndFilter").value = "";
-      showView("billing");
-      renderBillings();
-    }
+    openAlertTarget(notificationTarget.dataset.notificationTarget);
   }
   if (dialogButton) {
     if (dialogButton.dataset.dialog === "trackingDialog") {
@@ -12716,7 +12744,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=313").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=314").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

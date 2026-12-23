@@ -2899,7 +2899,7 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=61"></script>
-  <script src="app.js?v=283"></script>
+  <script src="app.js?v=284"></script>
   <script src="supplier.js?v=84"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=11">
   <script src="react/dashboard.js?v=11"></script>
@@ -2954,8 +2954,8 @@
       if (root && window.mountReactServiceEntry) window.mountReactServiceEntry(root);
     })();
   </script>
-  <link rel="stylesheet" href="react/adminDialogs.css?v=15">
-  <script src="react/adminDialogs.js?v=15"></script>
+  <link rel="stylesheet" href="react/adminDialogs.css?v=16">
+  <script src="react/adminDialogs.js?v=16"></script>
   <div id="rdAdminDialogsRoot" class="rd-root"></div>
   <script>
     (function () {
@@ -2970,7 +2970,7 @@
       // ?newCancelarServico=0, ?newExcluirServico=0 e ?newCancelarFornecedor=0 (cancelar/excluir servico),
       // ?newLinkPagamento=0 (gerar link de pagamento).
       var params = new URLSearchParams(location.search);
-      [["newPagamento", "pagamento"], ["newCobranca", "cobranca"], ["newCadastroCliente", "cadastro-cliente"], ["newCadastroServico", "cadastro-servico"], ["newLancamentoFornecedor", "lancamento-fornecedor"], ["newCadastroFornecedor", "cadastro-fornecedor"], ["newContaPagar", "conta-pagar"], ["newPagamentoFornecedor", "pagamento-fornecedor"], ["newFormaPagamento", "forma-pagamento"], ["newTabelaPrecos", "tabela-precos"], ["newCancelarServico", "cancelar-servico"], ["newExcluirServico", "excluir-servico"], ["newCancelarFornecedor", "cancelar-fornecedor"], ["newLinkPagamento", "link-pagamento"], ["newAcompanhamentoCliente", "acompanhamento-cliente"], ["newAcessoFornecedor", "acesso-fornecedor"], ["newSolicitantes", "solicitantes"], ["newContinuarLancamento", "continuar-lancamento"]].forEach(function (pair) {
+      [["newPagamento", "pagamento"], ["newCobranca", "cobranca"], ["newCadastroCliente", "cadastro-cliente"], ["newCadastroServico", "cadastro-servico"], ["newLancamentoFornecedor", "lancamento-fornecedor"], ["newCadastroFornecedor", "cadastro-fornecedor"], ["newContaPagar", "conta-pagar"], ["newPagamentoFornecedor", "pagamento-fornecedor"], ["newFormaPagamento", "forma-pagamento"], ["newTabelaPrecos", "tabela-precos"], ["newCancelarServico", "cancelar-servico"], ["newExcluirServico", "excluir-servico"], ["newCancelarFornecedor", "cancelar-fornecedor"], ["newLinkPagamento", "link-pagamento"], ["newAcompanhamentoCliente", "acompanhamento-cliente"], ["newAcessoFornecedor", "acesso-fornecedor"], ["newSolicitantes", "solicitantes"], ["newContinuarLancamento", "continuar-lancamento"], ["newCentralAlertas", "central-alertas"]].forEach(function (pair) {
         if (params.has(pair[0])) {
           localStorage.setItem("gestor-servicos-react-" + pair[1], params.get(pair[0]) === "0" ? "0" : "1");
         }

@@ -222,6 +222,15 @@ interface Bridge {
   renameManagedRequester: (id: string, name: string) => { ok: true } | { ok: false; error: string };
   deleteManagedRequester: (id: string) => { ok: true } | { ok: false; error: string };
   showAppConfirm: (message: string) => Promise<boolean>;
+  notificationPanelData: () => {
+    receivedToday: number;
+    openTotal: number;
+    alerts: Array<{ key: string; type: string; title: string; detail: string }>;
+    archived: Array<{ key: string; title: string; detail: string; archivedAt: string }>;
+  };
+  markAlertRead: (key: string) => void;
+  deleteAlertMessage: (key: string) => void;
+  openAlertTarget: (type: string) => void;
   generateTrackingLink: (input: { clientId: string; startDate: string; endDate: string; validDays: string; allowRequests: boolean; visibleServiceIds: string[] }) => Promise<{ ok: true; url: string; identifier: string; password: string } | { ok: false; error: string; kind: "warning" | "error"; field?: string }>;
   sharePaymentLinkViaWhatsApp: (clientId: string, url: string) => void;
   copyText: (value: string, label: string) => Promise<void>;

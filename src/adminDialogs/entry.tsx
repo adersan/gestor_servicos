@@ -14,6 +14,7 @@ import type { Client, ServiceEntry } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ContinueEntryDialog, type ContinueEntryOpenArgs } from "@/adminDialogs/ContinueEntryDialog";
+import { NotificationsDialog, type NotificationsOpenArgs } from "@/adminDialogs/NotificationsDialog";
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
 import { PaymentDialog, type PaymentOpenArgs } from "@/adminDialogs/PaymentDialog";
 import {
@@ -55,6 +56,7 @@ function AdminDialogsHost() {
   const [supplierAccess, setSupplierAccess] = useState<SupplierAccessOpenArgs | null>(null);
   const [tracking, setTracking] = useState<TrackingOpenArgs | null>(null);
   const [paymentLink, setPaymentLink] = useState<PaymentLinkOpenArgs | null>(null);
+  const [notifications, setNotifications] = useState<NotificationsOpenArgs | null>(null);
   const [continueEntry, setContinueEntry] = useState<ContinueEntryOpenArgs | null>(null);
   const [cancelService, setCancelService] = useState<CancelServiceOpenArgs | null>(null);
   const [deleteService, setDeleteService] = useState<DeleteServiceOpenArgs | null>(null);
@@ -122,6 +124,10 @@ function AdminDialogsHost() {
     window.openReactSupplierCancel = (entry) => {
       setSupplierCancel({ key: Date.now(), entry });
     };
+    // Chamado pelo sino do topo (app.js): "Central de alertas".
+    window.openReactNotifications = () => {
+      setNotifications({ key: Date.now() });
+    };
     // Chamado por askEntryContinuation (app.js): "Lançamento salvo - fazer outro?".
     window.openReactContinueEntry = (resolve) => {
       setContinueEntry({ key: Date.now(), resolve });
@@ -148,6 +154,7 @@ function AdminDialogsHost() {
       delete window.openReactTracking;
       delete window.openReactPaymentLink;
       delete window.openReactContinueEntry;
+      delete window.openReactNotifications;
       delete window.openReactCancelService; delete window.openReactDeleteService; delete window.openReactSupplierCancel;
       delete window.openReactPaymentMethod; delete window.openReactPriceTable;
       delete window.openReactSupplierPayment; delete window.openReactSupplierAdvancePayment;
@@ -207,6 +214,13 @@ function AdminDialogsHost() {
           key={tracking.key}
           args={tracking}
           onClosed={() => setTracking((current) => (current?.key === tracking.key ? null : current))}
+        />
+      )}
+      {notifications && (
+        <NotificationsDialog
+          key={notifications.key}
+          args={notifications}
+          onClosed={() => setNotifications((current) => (current?.key === notifications.key ? null : current))}
         />
       )}
       {continueEntry && (
@@ -317,6 +331,7 @@ declare global {
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
     openReactSupplierPayable?: () => void;
     openReactPaymentLink?: () => void;
+    openReactNotifications?: () => void;
     openReactContinueEntry?: (resolve: (choice: string) => void) => void;
     openReactRequesters?: (clientId: string) => void;
     openReactSupplierAccess?: () => void;
