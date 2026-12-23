@@ -2899,7 +2899,7 @@
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
   <script src="data.js?v=61"></script>
-  <script src="app.js?v=278"></script>
+  <script src="app.js?v=279"></script>
   <script src="supplier.js?v=83"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=11">
   <script src="react/dashboard.js?v=11"></script>
@@ -2954,8 +2954,8 @@
       if (root && window.mountReactServiceEntry) window.mountReactServiceEntry(root);
     })();
   </script>
-  <link rel="stylesheet" href="react/adminDialogs.css?v=10">
-  <script src="react/adminDialogs.js?v=10"></script>
+  <link rel="stylesheet" href="react/adminDialogs.css?v=11">
+  <script src="react/adminDialogs.js?v=11"></script>
   <div id="rdAdminDialogsRoot" class="rd-root"></div>
   <script>
     (function () {
@@ -2967,9 +2967,10 @@
       // ?newContaPagar=0 (gerar conta a pagar do fornecedor),
       // ?newPagamentoFornecedor=0 (dar baixa e registrar pagamento ao fornecedor),
       // ?newFormaPagamento=0 (forma de pagamento), ?newTabelaPrecos=0 (tabela de precos),
-      // ?newCancelarServico=0, ?newExcluirServico=0 e ?newCancelarFornecedor=0 (cancelar/excluir servico).
+      // ?newCancelarServico=0, ?newExcluirServico=0 e ?newCancelarFornecedor=0 (cancelar/excluir servico),
+      // ?newLinkPagamento=0 (gerar link de pagamento).
       var params = new URLSearchParams(location.search);
-      [["newPagamento", "pagamento"], ["newCobranca", "cobranca"], ["newCadastroCliente", "cadastro-cliente"], ["newCadastroServico", "cadastro-servico"], ["newLancamentoFornecedor", "lancamento-fornecedor"], ["newCadastroFornecedor", "cadastro-fornecedor"], ["newContaPagar", "conta-pagar"], ["newPagamentoFornecedor", "pagamento-fornecedor"], ["newFormaPagamento", "forma-pagamento"], ["newTabelaPrecos", "tabela-precos"], ["newCancelarServico", "cancelar-servico"], ["newExcluirServico", "excluir-servico"], ["newCancelarFornecedor", "cancelar-fornecedor"]].forEach(function (pair) {
+      [["newPagamento", "pagamento"], ["newCobranca", "cobranca"], ["newCadastroCliente", "cadastro-cliente"], ["newCadastroServico", "cadastro-servico"], ["newLancamentoFornecedor", "lancamento-fornecedor"], ["newCadastroFornecedor", "cadastro-fornecedor"], ["newContaPagar", "conta-pagar"], ["newPagamentoFornecedor", "pagamento-fornecedor"], ["newFormaPagamento", "forma-pagamento"], ["newTabelaPrecos", "tabela-precos"], ["newCancelarServico", "cancelar-servico"], ["newExcluirServico", "excluir-servico"], ["newCancelarFornecedor", "cancelar-fornecedor"], ["newLinkPagamento", "link-pagamento"]].forEach(function (pair) {
         if (params.has(pair[0])) {
           localStorage.setItem("gestor-servicos-react-" + pair[1], params.get(pair[0]) === "0" ? "0" : "1");
         }

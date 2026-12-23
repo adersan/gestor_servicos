@@ -214,6 +214,9 @@ interface Bridge {
   currentOperationalWeek: () => { startDate: string; endDate: string };
   saveClient: (input: ClientInput, opts: { onCommitted?: () => void }) => SaveResult;
   formatCpfCnpjInput: (value: string) => string;
+  generatePaymentLink: (input: { clientId: string; amount: string }) => Promise<{ ok: true; url: string } | { ok: false; error: string; kind: "warning" | "error"; field?: string }>;
+  sharePaymentLinkViaWhatsApp: (clientId: string, url: string) => void;
+  copyText: (value: string, label: string) => Promise<void>;
   cancelServiceOptions: (entry: ServiceEntry) => { description: string; hasComplementary: boolean; hasSupplier: boolean };
   deleteServiceOptions: (entry: ServiceEntry) => { description: string; hasComplementary: boolean; hasRemovableSupplier: boolean; hasLockedSupplier: boolean };
   cancelServiceEntry: (input: CancelServiceInput, opts: { onCommitted?: () => void }) => SaveResult;

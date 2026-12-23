@@ -4533,6 +4533,10 @@ const paymentLinkWizard = createDialogWizard({
 });
 
 function openPaymentLinkForm() {
+  if (reactDialogEnabled("gestor-servicos-react-link-pagamento", "openReactPaymentLink")) {
+    window.openReactPaymentLink();
+    return;
+  }
   const form = document.getElementById("paymentLinkForm");
   form.reset();
   document.getElementById("paymentLinkResult").classList.add("hidden");
@@ -6549,25 +6553,11 @@ document.getElementById("deleteServiceForm").addEventListener("submit", (event) 
   }, { onCommitted: () => form.closest("dialog").close() });
 });
 
-document.getElementById("paymentLinkForm").addEventListener("submit", async (event) => {
-  if (event.submitter?.value === "cancel") return;
-  event.preventDefault();
-  const form = event.currentTarget;
-  syncPaymentLinkClientSelection();
-  if (!form.elements.clientId.value) {
-    showAppAlert("Selecione um cliente válido da lista.", { type: "warning" });
-    form.elements.clientSearch.focus();
-    return;
-  }
-  if (form.elements.amount.value === "" || Number(form.elements.amount.value) <= 0) {
-    showAppAlert("Informe um valor válido.", { type: "warning" });
-    form.elements.amount.focus();
-    return;
-  }
-
-  const button = event.submitter;
-  button.disabled = true;
-  button.textContent = "Gerando link...";
+// Geracao do link de pagamento do Mercado Pago (dialogo antigo e React em src/adminDialogs). Recebe
+// { clientId, amount }; devolve { ok:true, url } ou { ok:false, error, kind: "warning"|"error", field }.
+async function generatePaymentLink(input) {
+  if (!clientById(input.clientId)) return { ok: false, kind: "warning", error: "Selecione um cliente válido da lista.", field: "clientSearch" };
+  if (input.amount === "" || Number(input.amount) <= 0) return { ok: false, kind: "warning", error: "Informe um valor válido.", field: "amount" };
   try {
     const { data } = await window.supabaseClient.auth.getSession();
     const accessToken = data.session?.access_token;
@@ -6578,18 +6568,52 @@ document.getElementById("paymentLinkForm").addEventListener("submit", async (eve
         "Content-Type": "application/json",
         Authorization: `Bearer ${accessToken}`
       },
-      body: JSON.stringify({
-        clientId: form.elements.clientId.value,
-        amount: Number(form.elements.amount.value)
-      })
+      body: JSON.stringify({ clientId: input.clientId, amount: Number(input.amount) })
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Não foi possível gerar o link de pagamento.");
-    document.getElementById("paymentLinkResultUrl").textContent = result.initPoint;
-    document.getElementById("paymentLinkResult").classList.remove("hidden");
+    return { ok: true, url: result.initPoint };
   } catch (error) {
     console.error(error);
-    showAppAlert(error.message, { type: "error" });
+    return { ok: false, kind: "error", error: error.message };
+  }
+}
+
+// Envia o link de pagamento gerado ao cliente pelo WhatsApp (mesmo texto do botao do dialogo antigo).
+function sharePaymentLinkViaWhatsApp(clientId, url) {
+  const client = clientById(clientId);
+  const phone = whatsappPhone(client);
+  const text = `Olá, ${client?.name || ""}!
+
+Segue o link para pagamento:
+
+${url}`;
+  openWhatsApp(
+    `whatsapp://send?${phone ? `phone=${phone}&` : ""}text=${encodeURIComponent(text)}`,
+    whatsappWebFallback(phone, text)
+  );
+}
+
+document.getElementById("paymentLinkForm").addEventListener("submit", async (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const form = event.currentTarget;
+  syncPaymentLinkClientSelection();
+  const button = event.submitter;
+  const valid = clientById(form.elements.clientId.value) && !(form.elements.amount.value === "" || Number(form.elements.amount.value) <= 0);
+  if (valid) {
+    button.disabled = true;
+    button.textContent = "Gerando link...";
+  }
+  try {
+    const result = await generatePaymentLink({ clientId: form.elements.clientId.value, amount: form.elements.amount.value });
+    if (result.ok) {
+      document.getElementById("paymentLinkResultUrl").textContent = result.url;
+      document.getElementById("paymentLinkResult").classList.remove("hidden");
+    } else {
+      showAppAlert(result.error, { type: result.kind });
+      if (result.field) form.elements[result.field]?.focus();
+    }
   } finally {
     button.disabled = false;
     button.textContent = "Gerar link";
@@ -12652,7 +12676,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=308").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=309").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

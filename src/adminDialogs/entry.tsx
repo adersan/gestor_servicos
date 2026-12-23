@@ -23,6 +23,7 @@ import {
   type DeleteServiceOpenArgs,
   type SupplierCancelOpenArgs
 } from "@/adminDialogs/ConfirmDialogs";
+import { PaymentLinkDialog, type PaymentLinkOpenArgs } from "@/adminDialogs/PaymentLinkDialog";
 import { PaymentMethodDialog, PriceTableDialog, type PaymentMethodOpenArgs, type PriceTableOpenArgs } from "@/adminDialogs/SmallFormDialogs";
 import { SupplierEntryDialog, type SupplierEntryOpenArgs } from "@/adminDialogs/SupplierEntryDialog";
 import { SupplierPayableDialog, type SupplierPayableOpenArgs } from "@/adminDialogs/SupplierPayableDialog";
@@ -46,6 +47,7 @@ function AdminDialogsHost() {
   const [client, setClient] = useState<ClientOpenArgs | null>(null);
   const [catalog, setCatalog] = useState<CatalogOpenArgs | null>(null);
   const [supplierEntry, setSupplierEntry] = useState<SupplierEntryOpenArgs | null>(null);
+  const [paymentLink, setPaymentLink] = useState<PaymentLinkOpenArgs | null>(null);
   const [cancelService, setCancelService] = useState<CancelServiceOpenArgs | null>(null);
   const [deleteService, setDeleteService] = useState<DeleteServiceOpenArgs | null>(null);
   const [supplierCancel, setSupplierCancel] = useState<SupplierCancelOpenArgs | null>(null);
@@ -112,7 +114,12 @@ function AdminDialogsHost() {
     window.openReactSupplierCancel = (entry) => {
       setSupplierCancel({ key: Date.now(), entry });
     };
+    // Chamado por openPaymentLinkForm (app.js): "Gerar link de pagamento".
+    window.openReactPaymentLink = () => {
+      setPaymentLink({ key: Date.now() });
+    };
     return () => {
+      delete window.openReactPaymentLink;
       delete window.openReactCancelService; delete window.openReactDeleteService; delete window.openReactSupplierCancel;
       delete window.openReactPaymentMethod; delete window.openReactPriceTable;
       delete window.openReactSupplierPayment; delete window.openReactSupplierAdvancePayment;
@@ -151,6 +158,13 @@ function AdminDialogsHost() {
           key={supplierEntry.key}
           args={supplierEntry}
           onClosed={() => setSupplierEntry((current) => (current?.key === supplierEntry.key ? null : current))}
+        />
+      )}
+      {paymentLink && (
+        <PaymentLinkDialog
+          key={paymentLink.key}
+          args={paymentLink}
+          onClosed={() => setPaymentLink((current) => (current?.key === paymentLink.key ? null : current))}
         />
       )}
       {cancelService && (
@@ -246,6 +260,7 @@ declare global {
     openReactCatalogForm?: (item?: CatalogRecord | null) => void;
     openReactSupplierEntry?: (item?: SupplierEntryRecord | null) => void;
     openReactSupplierPayable?: () => void;
+    openReactPaymentLink?: () => void;
     openReactCancelService?: (entry: ServiceEntry) => void;
     openReactDeleteService?: (entry: ServiceEntry) => void;
     openReactSupplierCancel?: (entry: SupplierEntryRecord) => void;
