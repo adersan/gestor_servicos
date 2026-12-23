@@ -2847,21 +2847,34 @@ function resolveReferenceDuplicateAction(entryReferences, duplicates, hasExistin
   return { duplicateReferenceSet, remainingReferences, allowRemoveDuplicates };
 }
 
+// Dados do aviso de referencia ja usada: a janela antiga e a React desenham a partir disto.
+function historicalReferenceDialogData(matches) {
+  return {
+    referenceCount: new Set(matches.map((item) => normalizeServiceReference(item.reference))).size,
+    entryCount: matches.length,
+    items: matches.map((item) => ({
+      id: item.id,
+      reference: item.reference || "Sem referência",
+      status: serviceStatusLabel(item.status),
+      description: item.description || "Serviço não informado",
+      date: formatDate(item.date),
+      client: clientById(item.clientId)?.name || "Não informado",
+    })),
+  };
+}
+
 function historicalReferenceDialogMarkup(matches) {
-  return matches.map((item) => {
-    const client = clientById(item.clientId);
-    return `<article class="reference-history-item">
+  return historicalReferenceDialogData(matches).items.map((item) => `<article class="reference-history-item">
       <div class="reference-history-item-heading">
-        <strong>${escapeHtml(item.reference || "Sem referência")}</strong>
-        <span>${escapeHtml(serviceStatusLabel(item.status))}</span>
+        <strong>${escapeHtml(item.reference)}</strong>
+        <span>${escapeHtml(item.status)}</span>
       </div>
-      <h3>${escapeHtml(item.description || "Serviço não informado")}</h3>
+      <h3>${escapeHtml(item.description)}</h3>
       <dl>
-        <div><dt>Data</dt><dd>${escapeHtml(formatDate(item.date))}</dd></div>
-        <div><dt>Cliente</dt><dd>${escapeHtml(client?.name || "Não informado")}</dd></div>
+        <div><dt>Data</dt><dd>${escapeHtml(item.date)}</dd></div>
+        <div><dt>Cliente</dt><dd>${escapeHtml(item.client)}</dd></div>
       </dl>
-    </article>`;
-  }).join("\n");
+    </article>`).join("\n");
 }
 
 function settleReferenceHistoryDialog(action) {
@@ -2873,6 +2886,9 @@ function settleReferenceHistoryDialog(action) {
 }
 
 function confirmHistoricalReferenceReuse(matches, { allowRemoveDuplicates = false } = {}) {
+  if (reactDialogEnabled("gestor-servicos-react-historico-referencia", "openReactReferenceHistory")) {
+    return new Promise((resolve) => window.openReactReferenceHistory(historicalReferenceDialogData(matches), allowRemoveDuplicates, resolve));
+  }
   const references = new Set(matches.map((item) => normalizeServiceReference(item.reference)));
   document.getElementById("referenceHistorySummary").innerHTML = `
     <strong>${references.size} referência(s) encontrada(s)</strong>
@@ -12768,7 +12784,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=316").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=317").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

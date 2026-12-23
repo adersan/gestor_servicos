@@ -14,6 +14,7 @@ import type { Client, ServiceEntry } from "@/types/global";
 import { BillingDialog, type BillingOpenArgs } from "@/adminDialogs/BillingDialog";
 import { CatalogDialog, type CatalogOpenArgs } from "@/adminDialogs/CatalogDialog";
 import { ContinueEntryDialog, type ContinueEntryOpenArgs } from "@/adminDialogs/ContinueEntryDialog";
+import { ReferenceHistoryDialog, type ReferenceHistoryOpenArgs, type ReferenceHistoryData } from "@/adminDialogs/ReferenceHistoryDialog";
 import { NotificationsDialog, type NotificationsOpenArgs } from "@/adminDialogs/NotificationsDialog";
 import { PaymentDetailDialog, type PaymentDetailOpenArgs } from "@/adminDialogs/PaymentDetailDialog";
 import { ClientDialog, type ClientOpenArgs } from "@/adminDialogs/ClientDialog";
@@ -62,6 +63,7 @@ function AdminDialogsHost() {
   const [paymentDetail, setPaymentDetail] = useState<PaymentDetailOpenArgs | null>(null);
   const [notifications, setNotifications] = useState<NotificationsOpenArgs | null>(null);
   const [continueEntry, setContinueEntry] = useState<ContinueEntryOpenArgs | null>(null);
+  const [referenceHistory, setReferenceHistory] = useState<ReferenceHistoryOpenArgs | null>(null);
   const [cancelService, setCancelService] = useState<CancelServiceOpenArgs | null>(null);
   const [deleteService, setDeleteService] = useState<DeleteServiceOpenArgs | null>(null);
   const [supplierCancel, setSupplierCancel] = useState<SupplierCancelOpenArgs | null>(null);
@@ -160,7 +162,12 @@ function AdminDialogsHost() {
     window.openReactSupplierServicesList = (supplierId) => {
       setServicesList({ key: Date.now(), supplierId });
     };
+    // Chamado por confirmHistoricalReferenceReuse (app.js): aviso de referência já utilizada.
+    window.openReactReferenceHistory = (data, allowRemoveDuplicates, resolve) => {
+      setReferenceHistory({ key: Date.now(), data, allowRemoveDuplicates, resolve });
+    };
     return () => {
+      delete window.openReactReferenceHistory;
       delete window.openReactSupplierServicesList;
       delete window.openReactRequesters;
       delete window.openReactSupplierAccess;
@@ -249,6 +256,13 @@ function AdminDialogsHost() {
           key={notifications.key}
           args={notifications}
           onClosed={() => setNotifications((current) => (current?.key === notifications.key ? null : current))}
+        />
+      )}
+      {referenceHistory && (
+        <ReferenceHistoryDialog
+          key={referenceHistory.key}
+          args={referenceHistory}
+          onClosed={() => setReferenceHistory((current) => (current?.key === referenceHistory.key ? null : current))}
         />
       )}
       {continueEntry && (
@@ -362,6 +376,7 @@ declare global {
     openReactPaymentDetail?: (kind: "client" | "supplier", payment: PaymentRecord | SupplierPaymentRecord) => void;
     openReactNotifications?: () => void;
     openReactContinueEntry?: (resolve: (choice: string) => void) => void;
+    openReactReferenceHistory?: (data: ReferenceHistoryData, allowRemoveDuplicates: boolean, resolve: (action: string) => void) => void;
     openReactRequesters?: (clientId: string) => void;
     openReactSupplierServicesList?: (supplierId: string) => void;
     openReactSupplierAccess?: () => void;
