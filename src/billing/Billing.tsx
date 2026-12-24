@@ -7,6 +7,9 @@ import { shiftMonth, type BillingStatusFilter, type PeriodMode } from "@/billing
 import { useBillingData } from "@/billing/useBillingData";
 import { BillingFilters } from "@/billing/components/BillingFilters";
 import { BillingCard } from "@/billing/components/BillingCard";
+import { BillingSimpleTable } from "@/billing/components/BillingSimpleTable";
+
+const BILLING_DISPLAY_KEY = "gestor-servicos-billing-display-v1";
 import type { Period } from "@/types/global";
 
 // Fase 3: reconstrucao de "Cobrancas" (vanilla renderBillings(), app.js) em
@@ -20,6 +23,14 @@ export function Billing() {
   const [clientName, setClientName] = useState("");
   const [status, setStatus] = useState<BillingStatusFilter>("");
   const [search, setSearch] = useState("");
+  const [displayMode, setDisplayMode] = useState<"simple" | "full">(
+    () => (localStorage.getItem(BILLING_DISPLAY_KEY) === "simple" ? "simple" : "full")
+  );
+  const toggleDisplayMode = () => {
+    const next = displayMode === "simple" ? "full" : "simple";
+    setDisplayMode(next);
+    localStorage.setItem(BILLING_DISPLAY_KEY, next);
+  };
 
   const { items, overdueCount, accessBillingByClient } = useBillingData({
     clientId,
@@ -80,6 +91,17 @@ export function Billing() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleDisplayMode}
+          aria-pressed={displayMode === "simple"}
+          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+            displayMode === "simple" ? "border-primary bg-primary text-primary-foreground" : "border-border text-ink"
+          }`}
+        >
+          {displayMode === "simple" ? "Exibir completo" : "Exibir simples"}
+        </button>
       <button
         type="button"
         onClick={() => setOverdueOnly((value) => !value)}
@@ -90,6 +112,7 @@ export function Billing() {
         <AlertTriangle className="h-3.5 w-3.5" />
         Atrasadas ({overdueCount})
       </button>
+      </div>
 
       {!overdueOnly && (
         <PeriodControls
@@ -115,7 +138,9 @@ export function Billing() {
         showStatus={!overdueOnly}
       />
 
-      {items.length ? (
+      {items.length && displayMode === "simple" ? (
+        <BillingSimpleTable items={items} />
+      ) : items.length ? (
         <CappedGrid className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {items.map((item) => (
             <BillingCard key={item.id} item={item} isAccessOwner={accessBillingByClient.get(item.clientId) === item.id} />
