@@ -235,7 +235,7 @@ interface Bridge {
   clientById: (id: string) => Client | undefined;
   clientOptionLabel: (client?: Client | null) => string;
   uniqueClientMatch: (value: string) => Client | null;
-  itemByExactLabel: <T extends { name: string; code?: string }>(items: T[], value: string, label: (item: T) => string) => T | undefined;
+  itemByExactLabel: <T extends { name: string; code?: string | number | null }>(items: T[], value: string, label: (item: T) => string) => T | undefined;
   matchesSearch: (search: string, ...values: unknown[]) => boolean;
   localDateKey: (date: Date) => string;
   formatDate: (value: string) => string;

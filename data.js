@@ -189,6 +189,7 @@
       priceTables: priceTables.map((table) => table.name),
       clients: clientsResult.data.map((client) => ({
         id: client.id,
+        code: client.code ?? null,
         name: client.name,
         phone: client.phone || "",
         document: client.document || "",
@@ -241,6 +242,7 @@
       })),
       clientRequesters: clientRequestersResult.data.map((item) => ({
         id: item.id,
+        code: item.code ?? null,
         clientId: item.client_id,
         name: item.name,
         normalizedName: item.normalized_name,
@@ -261,6 +263,7 @@
       })),
       paymentMethods: methodsResult.data.map((method) => ({
         id: method.id,
+        code: method.code ?? null,
         type: method.type,
         name: method.name,
         details: method.details || "",
@@ -297,7 +300,7 @@
         createdAt: billing.created_at
       })),
       suppliers: suppliersResult.data.map((item) => ({
-        id: item.id, name: item.name, phone: item.phone || "", document: item.document || "",
+        id: item.id, code: item.code ?? null, name: item.name, phone: item.phone || "", document: item.document || "",
         notes: item.notes || "", isDefault: item.is_default, active: item.active,
         whatsappDestination: item.whatsapp_destination || "individual",
         whatsappGroupName: item.whatsapp_group_name || ""
@@ -538,10 +541,21 @@
       }
     });
 
+    // Codigo automatico: linha sem codigo vai SEM a coluna `code` (o trigger do banco numera se for
+    // insert, e um update nunca apaga o codigo ja gravado). Lote unico misturando os dois nao serve:
+    // o PostgREST preencheria `code` com null nas linhas que nao o trazem.
+    const codeBatches = (rows) => {
+      const withCode = rows.filter((row) => row.code !== null && row.code !== undefined && row.code !== "");
+      const withoutCode = rows.filter((row) => !(row.code !== null && row.code !== undefined && row.code !== ""))
+        .map(({ code, ...row }) => row);
+      return [withCode, withoutCode].filter((batch) => batch.length);
+    };
+
     await attempt("clients", async () => {
       if (state.clients.length) {
         const clientRows = state.clients.map((item) => ({
             id: item.id,
+            code: item.code ?? null,
             name: item.name,
             phone: item.phone || null,
             document: item.document || null,
@@ -559,14 +573,16 @@
             billing_frequency: item.billingFrequency || "semanal",
             active: true
           }));
-        let clientsResult = await client.from("clients").upsert(clientRows);
-        if (clientsResult.error && /document|email|contact_name|zip_code|address|neighborhood|city|state|notes|billing_frequency|schema cache|Could not find/i.test(clientsResult.error.message || "")) {
-          clientsResult = await client.from("clients").upsert(clientRows.map(({
-            document, email, contact_name, zip_code, address, address_number,
-            address_complement, neighborhood, city, state, notes, billing_frequency, ...row
-          }) => row));
+        for (const batch of codeBatches(clientRows)) {
+          let clientsResult = await client.from("clients").upsert(batch);
+          if (clientsResult.error && /code|document|email|contact_name|zip_code|address|neighborhood|city|state|notes|billing_frequency|schema cache|Could not find/i.test(clientsResult.error.message || "")) {
+            clientsResult = await client.from("clients").upsert(batch.map(({
+              code, document, email, contact_name, zip_code, address, address_number,
+              address_complement, neighborhood, city, state, notes, billing_frequency, ...row
+            }) => row));
+          }
+          if (clientsResult.error) throw clientsResult.error;
         }
-        if (clientsResult.error) throw clientsResult.error;
       }
     });
 
@@ -624,14 +640,17 @@
       if (state.clientRequesters?.length) {
         const requesterRows = state.clientRequesters.map((item) => ({
           id: item.id,
+          code: item.code ?? null,
           client_id: item.clientId,
           name: item.name,
           normalized_name: item.normalizedName || String(item.name || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR"),
           active: item.active !== false
         }));
-        const requestersResult = await client.from("client_requesters").upsert(requesterRows);
-        if (requestersResult.error && !/client_requesters|schema cache|does not exist|Could not find/i.test(requestersResult.error.message || "")) {
-          throw requestersResult.error;
+        for (const batch of codeBatches(requesterRows)) {
+          const requestersResult = await client.from("client_requesters").upsert(batch);
+          if (requestersResult.error && !/client_requesters|schema cache|does not exist|Could not find/i.test(requestersResult.error.message || "")) {
+            throw requestersResult.error;
+          }
         }
       }
     });
@@ -664,17 +683,18 @@
 
     await attempt("payment_methods", async () => {
       if (state.paymentMethods.length) {
-        const methodsResult = await client.from("payment_methods").upsert(
-          state.paymentMethods.map((item) => ({
+        for (const batch of codeBatches(state.paymentMethods.map((item) => ({
             id: item.id,
+            code: item.code ?? null,
             type: item.type,
             name: item.name,
             details: item.details || null,
             payment_link: item.link || null,
             active: item.active
-          }))
-        );
-        if (methodsResult.error) throw methodsResult.error;
+          })))) {
+          const methodsResult = await client.from("payment_methods").upsert(batch);
+          if (methodsResult.error) throw methodsResult.error;
+        }
       }
     });
 
@@ -725,18 +745,20 @@
           if (clearDefault.error) throw clearDefault.error;
         }
         const supplierRows = state.suppliers.map((item) => ({
-          id: item.id, name: item.name, phone: item.phone || null, document: item.document || null,
+          id: item.id, code: item.code ?? null, name: item.name, phone: item.phone || null, document: item.document || null,
           notes: item.notes || null, is_default: false, active: item.active !== false,
           whatsapp_destination: item.whatsappDestination || "individual",
           whatsapp_group_name: item.whatsappGroupName || null
         }));
-        let result = await client.from("suppliers").upsert(supplierRows);
-        if (result.error && /whatsapp_destination|whatsapp_group_name/i.test(result.error.message || "")) {
-          result = await client.from("suppliers").upsert(supplierRows.map(({
-            whatsapp_destination, whatsapp_group_name, ...item
-          }) => item));
+        for (const batch of codeBatches(supplierRows)) {
+          let result = await client.from("suppliers").upsert(batch);
+          if (result.error && /whatsapp_destination|whatsapp_group_name/i.test(result.error.message || "")) {
+            result = await client.from("suppliers").upsert(batch.map(({
+              whatsapp_destination, whatsapp_group_name, ...item
+            }) => item));
+          }
+          if (result.error) throw result.error;
         }
-        if (result.error) throw result.error;
         if (defaultSupplier) {
           const setDefault = await client.from("suppliers")
             .update({ is_default: true })

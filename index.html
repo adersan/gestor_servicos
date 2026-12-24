@@ -1814,7 +1814,7 @@
       </div>
       <div class="wizard-step" data-step="1">
         <h3 class="wizard-step-title wizard-only hidden">Código numérico</h3>
-        <label>Código numérico<input name="code" inputmode="numeric" pattern="[0-9]*" placeholder="Ex.: 10"></label>
+        <label>Código (automático)<input name="code" inputmode="numeric" readonly placeholder="Automático"></label>
       </div>
       <div class="wizard-step" data-step="2">
         <h3 class="wizard-step-title wizard-only hidden">Nome do serviço</h3>
@@ -2391,7 +2391,7 @@
       </div>
       <div class="wizard-step" data-step="2">
         <h3 class="wizard-step-title wizard-only hidden">Código</h3>
-        <label>Código<input name="code" inputmode="numeric"></label>
+        <label>Código (automático)<input name="code" inputmode="numeric" readonly placeholder="Automático"></label>
       </div>
       <div class="wizard-step" data-step="3">
         <h3 class="wizard-step-title wizard-only hidden">Nome do serviço</h3>
@@ -2898,9 +2898,9 @@
   <script src="https://cdn.jsdelivr.net/npm/fabric@6.6.0/dist/index.min.js"></script>
   <script src="config.js?v=31"></script>
   <script src="auth.js?v=30"></script>
-  <script src="data.js?v=61"></script>
-  <script src="app.js?v=291"></script>
-  <script src="supplier.js?v=88"></script>
+  <script src="data.js?v=62"></script>
+  <script src="app.js?v=292"></script>
+  <script src="supplier.js?v=89"></script>
   <link rel="stylesheet" href="react/dashboard.css?v=11">
   <script src="react/dashboard.js?v=11"></script>
   <link rel="stylesheet" href="react/payments.css?v=4">
@@ -2909,16 +2909,16 @@
   <script src="react/billing.js?v=5"></script>
   <link rel="stylesheet" href="react/financeSummary.css?v=3">
   <script src="react/financeSummary.js?v=3"></script>
-  <link rel="stylesheet" href="react/clients.css?v=5">
-  <script src="react/clients.js?v=5"></script>
+  <link rel="stylesheet" href="react/clients.css?v=6">
+  <script src="react/clients.js?v=6"></script>
   <link rel="stylesheet" href="react/catalog.css?v=4">
   <script src="react/catalog.js?v=4"></script>
   <link rel="stylesheet" href="react/services.css?v=6">
   <script src="react/services.js?v=6"></script>
   <link rel="stylesheet" href="react/requests.css?v=1">
   <script src="react/requests.js?v=1"></script>
-  <link rel="stylesheet" href="react/supplierRecords.css?v=2">
-  <script src="react/supplierRecords.js?v=2"></script>
+  <link rel="stylesheet" href="react/supplierRecords.css?v=3">
+  <script src="react/supplierRecords.js?v=3"></script>
   <link rel="stylesheet" href="react/supplierEntries.css?v=2">
   <script src="react/supplierEntries.js?v=2"></script>
   <link rel="stylesheet" href="react/supplierAccess.css?v=1">
@@ -2929,8 +2929,8 @@
   <script src="react/supplierPayments.js?v=1"></script>
   <link rel="stylesheet" href="react/supplierDashboard.css?v=1">
   <script src="react/supplierDashboard.js?v=1"></script>
-  <link rel="stylesheet" href="react/paymentMethods.css?v=2">
-  <script src="react/paymentMethods.js?v=2"></script>
+  <link rel="stylesheet" href="react/paymentMethods.css?v=3">
+  <script src="react/paymentMethods.js?v=3"></script>
   <link rel="stylesheet" href="react/reports.css?v=2">
   <script src="react/reports.js?v=2"></script>
   <link rel="stylesheet" href="react/settings.css?v=1">
@@ -2939,8 +2939,8 @@
   <script src="react/help.js?v=1"></script>
   <link rel="stylesheet" href="react/extras.css?v=3">
   <script src="react/extras.js?v=3"></script>
-  <link rel="stylesheet" href="react/serviceEntry.css?v=2">
-  <script src="react/serviceEntry.js?v=2"></script>
+  <link rel="stylesheet" href="react/serviceEntry.css?v=3">
+  <script src="react/serviceEntry.js?v=3"></script>
   <div id="rdServiceEntryRoot" class="rd-root"></div>
   <script>
     (function () {
@@ -2954,8 +2954,8 @@
       if (root && window.mountReactServiceEntry) window.mountReactServiceEntry(root);
     })();
   </script>
-  <link rel="stylesheet" href="react/adminDialogs.css?v=23">
-  <script src="react/adminDialogs.js?v=23"></script>
+  <link rel="stylesheet" href="react/adminDialogs.css?v=24">
+  <script src="react/adminDialogs.js?v=24"></script>
   <div id="rdAdminDialogsRoot" class="rd-root"></div>
   <script>
     (function () {

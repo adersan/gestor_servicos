@@ -17,7 +17,7 @@ export function SupplierCard({ supplier }: { supplier: Supplier }) {
           Fornecedor padrão
         </span>
       )}
-      <h3 className="truncate text-base font-extrabold text-ink">{supplier.name}</h3>
+      <h3 className="truncate text-base font-extrabold text-ink">{supplier.code ? <span className="mr-2 text-xs font-semibold text-muted">#{supplier.code}</span> : null}{supplier.name}</h3>
       <p className="mt-1 text-sm text-muted">
         {supplier.phone || "Sem telefone"} · {supplier.document || "Sem documento"}
       </p>

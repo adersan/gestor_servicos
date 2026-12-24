@@ -10,7 +10,7 @@ export function ClientCard({ row }: { row: ClientRow }) {
 
   return (
     <article className={`client-card rounded-2xl border bg-surface p-4 ${overdue ? "border-[var(--danger-40)]" : "border-border"}`}>
-      <h3 className="text-lg font-bold text-ink">{client.name}</h3>
+      <h3 className="text-lg font-bold text-ink">{client.code ? <span className="mr-2 text-sm font-semibold text-muted">#{client.code}</span> : null}{client.name}</h3>
       {client.phone && <p className="text-sm text-muted">{client.phone}</p>}
       {client.document && <p className="text-sm text-muted">{client.document}</p>}
       {client.email && <p className="text-sm text-muted">{client.email}</p>}

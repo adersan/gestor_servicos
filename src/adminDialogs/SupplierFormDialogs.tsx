@@ -334,7 +334,7 @@ export function SupplierServiceFormDialog({ args, onClosed }: { args: SupplierSe
         </div>
         <div {...stepClass(wizard, 2, step)}>
           {wizard && <h3 className="wizard-step-title">Código</h3>}
-          <label>Código<input name="code" inputMode="numeric" value={code} onChange={(event) => setCode(event.target.value)} /></label>
+          <label>Código (automático)<input name="code" inputMode="numeric" readOnly placeholder="Automático" value={code} onChange={(event) => setCode(event.target.value)} /></label>
         </div>
         <div {...stepClass(wizard, 3, step)}>
           {wizard && <h3 className="wizard-step-title">Nome do serviço</h3>}

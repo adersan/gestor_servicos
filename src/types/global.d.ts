@@ -13,6 +13,7 @@ export interface Period {
 
 export interface Client {
   id: string;
+  code?: number | null;
   name: string;
   phone?: string;
   priceGroup: string;
@@ -77,6 +78,7 @@ export interface SupplierEntry {
 
 export interface Supplier {
   id: string;
+  code?: number | null;
   name: string;
   phone?: string;
   document?: string;
@@ -187,6 +189,7 @@ export interface SupplierLink {
 
 export interface PaymentMethod {
   id: string;
+  code?: number | null;
   type: string;
   name: string;
   details?: string;

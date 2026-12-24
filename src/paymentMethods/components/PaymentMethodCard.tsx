@@ -12,7 +12,7 @@ export function PaymentMethodCard({ method }: { method: PaymentMethod }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="block text-xs font-semibold uppercase tracking-wide text-muted">{method.type}</span>
-          <h3 className="truncate text-base font-extrabold text-ink">{method.name}</h3>
+          <h3 className="truncate text-base font-extrabold text-ink">{method.code ? <span className="mr-2 text-xs font-semibold text-muted">#{method.code}</span> : null}{method.name}</h3>
         </div>
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${

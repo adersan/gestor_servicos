@@ -608,6 +608,7 @@ function addClientRequester(clientId, name) {
   state.clientRequesters ||= [];
   state.clientRequesters.push({
     id: crypto.randomUUID(),
+    code: nextAutoCode(state.clientRequesters),
     clientId,
     name: cleanName,
     normalizedName,
@@ -928,6 +929,13 @@ function billingStatusLabel(billing) {
 function nextBillingNumber() {
   const highest = state.billings.reduce((max, item) => Math.max(max, Number(item.billingNumber) || 0), 0);
   return highest + 1;
+}
+
+// Codigo automatico dos cadastros (clientes, fornecedores, solicitantes, formas de pagamento):
+// maior codigo numerico ja usado na lista + 1. O banco tem a mesma regra num trigger (migration
+// 20261224120000), que cobre o que for criado fora do painel (ex.: solicitante cadastrado pelo portal).
+function nextAutoCode(list) {
+  return (list || []).reduce((max, item) => Math.max(max, Number(item.code) || 0), 0) + 1;
 }
 
 function billingNumberLabel(billing) {
@@ -6124,6 +6132,8 @@ function saveClient(input, { onCommitted } = {}) {
   if (!text("phone")) return { ok: false, error: "Informe o WhatsApp do cliente.", field: "phone" };
   if (!input.priceGroup) return { ok: false, error: "Selecione a tabela de preços.", field: "priceGroup" };
   const client = { id: input.clientId || crypto.randomUUID() };
+  const existingClient = state.clients.find((item) => item.id === client.id);
+  client.code = existingClient?.code || nextAutoCode(state.clients);
   CLIENT_TEXT_FIELDS.forEach((name) => { client[name] = text(name); });
   client.state = client.state.toUpperCase();
   client.priceGroup = input.priceGroup;
@@ -6251,10 +6261,10 @@ document.getElementById("priceTableForm").addEventListener("submit", (event) => 
 // { ok:false, error, field } ou { ok:true }. O servico de fornecedor digitado sem "+" e resolvido
 // por quem chama, antes (no antigo, addCatalogSupplierLink).
 function saveCatalogItem(input, { onCommitted } = {}) {
-  const code = String(input.code || "").trim();
-  if (code && state.catalog.some((catalogItem) => catalogItem.code === code && catalogItem.id !== input.catalogId)) {
-    return { ok: false, error: "Este código já está sendo usado por outro serviço.", field: "code" };
-  }
+  // Codigo automatico: o campo da tela e so informativo. Editar mantem o codigo do servico
+  // (so gera um se ele ainda nao tinha); servico novo recebe o proximo numero.
+  const existingCatalogItem = state.catalog.find((catalogItem) => catalogItem.id === input.catalogId);
+  const code = existingCatalogItem?.code || nextCatalogCode();
   if (!String(input.name || "").trim()) return { ok: false, error: "Informe o nome do serviço.", field: "name" };
   const missingPrice = state.priceTables.find((table) => input.prices?.[table] === "" || input.prices?.[table] == null || Number(input.prices[table]) < 0);
   if (missingPrice) return { ok: false, error: "Informe o preço para todas as tabelas.", field: `price:${missingPrice}` };
@@ -6861,8 +6871,10 @@ document.getElementById("paymentForm").addEventListener("submit", (event) => {
 // { methodId, type, name, details, link, active }; devolve { ok:false, error, field } ou { ok:true }.
 function savePaymentMethod(input, { onCommitted } = {}) {
   if (!String(input.name || "").trim()) return { ok: false, error: "Informe o nome para exibição.", field: "name" };
+  const existingMethod = state.paymentMethods.find((item) => item.id === input.methodId);
   const method = {
     id: input.methodId || crypto.randomUUID(),
+    code: existingMethod?.code || nextAutoCode(state.paymentMethods),
     type: input.type,
     name: input.name,
     details: input.details,
@@ -12829,7 +12841,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=322").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=323").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

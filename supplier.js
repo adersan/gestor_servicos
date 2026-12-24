@@ -2007,8 +2007,10 @@ ${blocked.length} serviço(s) já possuem lançamentos e serão mantidos.` : ""}
   function saveSupplier(input, { onCommitted } = {}) {
     const text = (name) => String(input[name] ?? "").trim();
     if (!text("name")) return { ok: false, error: "Informe o nome do fornecedor.", field: "name" };
+    const existingSupplier = state.suppliers.find((supplier) => supplier.id === input.id);
     const item = {
       id: input.id || crypto.randomUUID(),
+      code: existingSupplier?.code || nextAutoCode(state.suppliers),
       name: text("name"),
       phone: text("phone"),
       whatsappDestination: input.whatsappDestination || "individual",
@@ -2034,7 +2036,13 @@ ${blocked.length} serviço(s) já possuem lançamentos e serão mantidos.` : ""}
     if (!supplierById(input.supplierId)) return { ok: false, error: "Selecione um fornecedor válido da lista.", field: "supplierSearch" };
     if (!String(input.name || "").trim()) return { ok: false, error: "Informe o nome do serviço.", field: "name" };
     if (input.cost === "" || input.cost == null || Number(input.cost) < 0) return { ok: false, error: "Informe o valor cobrado pelo fornecedor.", field: "cost" };
-    const item = { id: input.id || crypto.randomUUID(), supplierId: input.supplierId, code: String(input.code || "").trim(), name: String(input.name).trim(), cost: Number(input.cost), active: true };
+    // Codigo automatico por fornecedor (o codigo e unico dentro de cada um): mantem o existente ou
+    // usa o maior codigo numerico daquele fornecedor + 1.
+    const existingService = state.supplierServices.find((service) => service.id === input.id);
+    const autoCode = String((state.supplierServices || [])
+      .filter((service) => service.supplierId === input.supplierId)
+      .reduce((max, service) => Math.max(max, Number(service.code) || 0), 0) + 1);
+    const item = { id: input.id || crypto.randomUUID(), supplierId: input.supplierId, code: existingService?.code || autoCode, name: String(input.name).trim(), cost: Number(input.cost), active: true };
     const index = state.supplierServices.findIndex((service) => service.id === item.id);
     const isNewSupplierService = index < 0;
     if (index >= 0) state.supplierServices[index] = item; else state.supplierServices.push(item);

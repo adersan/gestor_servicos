@@ -82,7 +82,7 @@ interface Bridge {
   catalogOptionLabel: (item?: CatalogItem | null) => string;
   catalogPriceForClient: (item?: CatalogItem | null, client?: Client | null) => number;
   uniqueClientMatch: (value: string) => Client | null;
-  itemByExactLabel: <T extends { name: string; code?: string }>(items: T[], value: string, label: (item: T) => string) => T | undefined;
+  itemByExactLabel: <T extends { name: string; code?: string | number | null }>(items: T[], value: string, label: (item: T) => string) => T | undefined;
   searchableText: (...values: unknown[]) => string;
   matchesSearch: (search: string, ...values: unknown[]) => boolean;
   requestersForClient: (clientId: string) => ClientRequester[];

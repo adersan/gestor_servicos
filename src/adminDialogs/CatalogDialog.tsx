@@ -260,7 +260,7 @@ export function CatalogDialog({ args, onClosed }: { args: CatalogOpenArgs; onClo
 
         <div {...stepClass(wizard, 1, step)}>
           {wizard && <h3 className="wizard-step-title">Código numérico</h3>}
-          <label>Código numérico<input name="code" inputMode="numeric" pattern="[0-9]*" placeholder="Ex.: 10" value={code} onChange={(event) => setCode(event.target.value)} /></label>
+          <label>Código (automático)<input name="code" inputMode="numeric" readOnly placeholder="Automático" value={code} onChange={(event) => setCode(event.target.value)} /></label>
         </div>
 
         <div {...stepClass(wizard, 2, step)}>
