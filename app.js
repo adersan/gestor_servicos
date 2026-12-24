@@ -5126,6 +5126,13 @@ function billingReportData(billingId) {
     serviceTotal: details.serviceTotal,
     paymentTotal: details.paymentTotal,
     laterTotal: laterPayments.reduce((sum, item) => sum + Number(item.amount), 0),
+    canPay: billingOpenAmount(billing) > 0 && billing.status !== "Cancelada",
+    canSharePaymentLink: billingOpenAmount(billing) > 0.001 && billing.status !== "Cancelada" && billingHasCardPaymentMethod(billing),
+    canCancel: ["Aberta", "Parcial"].includes(billingCurrentStatus(billing)),
+    payments: details.payments
+      .slice()
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map((item) => ({ id: item.id, date: dmy(item.date), amount: Number(item.amount) || 0, method: item.method || item.paymentMethod || "" })),
     barWidths: {
       previous: Math.abs(details.previousBalance) / maxValue * 100,
       service: details.serviceTotal / maxValue * 100,
@@ -12841,7 +12848,7 @@ function initializeExtrasTools() {
 }
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js?v=324").then((registration) => registration.update());
+  navigator.serviceWorker.register("sw.js?v=325").then((registration) => registration.update());
 }
 updateSoundAlertButton();
 updatePushToggleButton();

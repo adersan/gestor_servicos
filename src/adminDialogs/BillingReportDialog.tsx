@@ -22,6 +22,10 @@ interface ReportData {
   serviceTotal: number;
   paymentTotal: number;
   laterTotal: number;
+  canPay: boolean;
+  canSharePaymentLink: boolean;
+  canCancel: boolean;
+  payments: Array<{ id: string; date: string; amount: number; method: string }>;
   barWidths: { previous: number; service: number; payment: number };
   requesterGroups: Array<{ requester: string; count: number; total: number; services: Array<{ name: string; count: number; total: number }> }>;
   services: Array<{ id: string; date: string; description: string; reference: string; amount: number }>;
@@ -52,6 +56,22 @@ export function BillingReportDialog({ args, onClosed }: { args: BillingReportOpe
             <button className="secondary" type="button" onClick={close}>Cancelar</button>
             <button className="icon-button" type="button" aria-label="Fechar" onClick={close}>×</button>
           </div>
+          {(data.canPay || data.canSharePaymentLink || data.canCancel) && (
+            <div
+              className="report-actions"
+              onClick={(event) => {
+                // Qualquer acao abre outro dialogo ou muda a cobranca: fecha o
+                // relatorio (os dados dele ficariam desatualizados).
+                if ((event.target as HTMLElement).closest("button")) close();
+              }}
+            >
+              {data.canPay && <button className="secondary" type="button" data-pay-billing={data.id} data-payment-mode="partial">Pagar parcialmente</button>}
+              {data.canPay && <button className="primary" type="button" data-pay-billing={data.id} data-payment-mode="full">Quitar</button>}
+              {data.canSharePaymentLink && <button className="secondary" type="button" data-share-payment-link={data.id}>Compartilhar link de pagamento</button>}
+              {data.canCancel && <button className="secondary danger-button" type="button" data-cancel-billing={data.id}>Cancelar cobrança</button>}
+              <button className="secondary danger-button" type="button" data-delete-billing={data.id}>Excluir</button>
+            </div>
+          )}
           <header className="report-header">
             <div>
               <span className="eyebrow">Relatório de cobrança{data.numberLabel}</span>
@@ -68,6 +88,19 @@ export function BillingReportDialog({ args, onClosed }: { args: BillingReportOpe
             <article><span className="meta">Serviços</span><strong>{formatMoney(data.serviceTotal)}</strong></article>
             <article><span className="meta">Pagamentos</span><strong>{formatMoney(data.paymentTotal)}</strong></article>
             <article><span className="meta">Baixas após cobrança</span><strong>{formatMoney(data.laterTotal)}</strong></article>
+          </div>
+          <h3>Pagamentos da cobrança</h3>
+          <div className="report-service-grid">
+            {data.payments.length ? (
+              <table className="report-service-table">
+                <thead><tr><th>Data</th><th>Forma</th><th>Valor</th></tr></thead>
+                <tbody>
+                  {data.payments.map((item) => (
+                    <tr key={item.id}><td>{item.date}</td><td>{item.method || "-"}</td><td>{formatMoney(item.amount)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="meta">Nenhum pagamento vinculado.</p>}
           </div>
           <h3>Resumo gráfico</h3>
           <div className="chart">
